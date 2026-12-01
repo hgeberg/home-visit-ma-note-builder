@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.4.1.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.4.2.
 
 In the Clear shift confirmation, Save shift summary PDF creates a dated, paginated PDF of all current-shift Patients Seen visits, including archived visits, entered symptoms, vitals, tests and results, labs, and notes. On iPad, use Save to Files in the share sheet; browsers without file sharing offer a download link. Exporting or canceling the share leaves the shift intact. Choose Clear everything separately after saving. PDF generation is local and works offline.
 

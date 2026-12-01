@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.4.1">
+<meta name="note-builder-version" content="v9.4.2">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -386,7 +386,7 @@ dialog.scrim::backdrop{background:transparent}
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.4.1</b> · All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
+    <p class="sub"><b>v9.4.2</b> · All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
     <p class="sub"><a href="previous-version.html" target="_blank" rel="noopener">Open original v8.7</a> · <a href="backups/before-office-overnights-2026-10-11/index.html" target="_blank" rel="noopener">Open previous v8.8</a></p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div class="offline-status small"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></div>
@@ -638,89 +638,7 @@ function migrateStorage(){
   }catch(e){ return false; }
 }
 
-// Each patient owns the original form in a separate closure. Only the layout,
-// office list and whole-page draft are shared; no patient field state is global.
-// Modal sheets share one queue so only one patient can own the active dialog.
-let activePatientSheet = null;
-const pendingPatientSheets = [];
-function drainPatientSheets(){
-  if(activePatientSheet || document.querySelector('#clearShiftDialog[open]')) return;
-  while(pendingPatientSheets.length){
-    const next = pendingPatientSheets.shift();
-    if(!next.alive()) continue;
-    activePatientSheet = next.owner;
-    next.open();
-    return;
-  }
-}
-document.querySelector('#clearShiftDialog').addEventListener('close', drainPatientSheets);
-function mountPatient(root, seed, page){
-const prefix = root.id + '_';
-const localSelector = sel => sel.replace(/#([\w-]+)/g, (_, id) => '#' + prefix + id);
-const lifecycle = new AbortController();
-const messageMainObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleMessageViewport) : null;
-messageMainObserver?.observe(root.querySelector('.visit-main'));
-lifecycle.signal.addEventListener('abort', () => messageMainObserver?.disconnect(), {once:true});
-function namespaceElement(node){
-  if(node.id){ node.dataset.localId = node.id; node.id = prefix + node.id; }
-  for(const attr of ['for', 'aria-labelledby', 'aria-controls', 'aria-describedby']){
-    if(node.hasAttribute(attr)) node.setAttribute(attr, node.getAttribute(attr).split(/\s+/).map(id => prefix + id).join(' '));
-  }
-}
-root.querySelectorAll('*').forEach(namespaceElement);
-root.setAttribute('aria-labelledby', prefix + 'patientTitle');
-const dialogHost = root.querySelector('[data-local-id="sheetHost"]');
-page.dialogHosts.append(dialogHost);
-
-const LAYOUT_KEY = 'hvnb_current_layout';
-const OFFICE_KEY = 'hvnb_current_office';
-const DEFAULT_BASE = 12;
-const PHARMACY_PRESETS = ['Madison', 'Westgate', 'Maple', 'Refuah'];
-// iOS Safari copies text that starts like "Symptoms: ..." as a web address, and Teams then pastes it
-// as Symptoms:%20Sore%20throat... An invisible zero-width space in front stops it looking like one.
-const COPY_PREFIX = '\u200B';
-const TABS = ['visit', 'check', 'office'];
-const PATIENT_TABS = ['visit', 'check'];
-
-/* ---------- helpers ---------- */
-
-const $ = (sel, scope) => !scope && sel === '#sheetHost' ? dialogHost : (scope || root).querySelector(localSelector(sel));
-const $$ = (sel, scope) => Array.from((scope || root).querySelectorAll(localSelector(sel)));
-
-function h(tag, attrs, ...kids){
-  const n = document.createElement(tag);
-  if(attrs){
-    for(const k of Object.keys(attrs)){
-      const v = attrs[k];
-      if(v === null || v === undefined || v === false) continue;
-      if(k === 'class') n.className = v;
-      else if(k === 'text') n.textContent = v;
-      else if(k === 'value') n.value = v;
-      else if(k === 'data') Object.assign(n.dataset, v);
-      else if(k.slice(0, 2) === 'on' && typeof v === 'function') n.addEventListener(k.slice(2), v);
-      else n.setAttribute(k, v === true ? '' : v);
-    }
-  }
-  namespaceElement(n);
-  for(const kid of kids.flat()){
-    if(kid === null || kid === undefined || kid === false) continue;
-    n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
-  }
-  return n;
-}
-
-function uid(p){ return (p || 'x') + Math.random().toString(36).slice(2, 9); }
-function norm(s){ return String(s == null ? '' : s).trim().toLowerCase(); }
 function fmtTime(t){ try{ return new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }catch(e){ return ''; } }
-function fmtDayTime(t){
-  try{
-    const d = new Date(t);
-    const today = d.toDateString() === new Date().toDateString();
-    return (today ? 'Today ' : d.toLocaleDateString([], {weekday:'short', month:'numeric', day:'numeric'}) + ', ') + fmtTime(t);
-  }catch(e){ return ''; }
-}
-
-function fmtDay(t){ try{ return new Date(t).toLocaleDateString([], {weekday:'long', month:'short', day:'numeric'}); }catch(e){ return 'an earlier day'; } }
 
 // Build a PDF entirely on the device. Canvas preserves the names, symbols and
 // scripts the browser can render, without fetching fonts, libraries or patient data.
@@ -866,6 +784,89 @@ function makeShiftSummaryPdf(visits){
   append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
   return {blob:new Blob(chunks,{type:'application/pdf'}), filename};
 }
+
+// Each patient owns the original form in a separate closure. Only the layout,
+// office list and whole-page draft are shared; no patient field state is global.
+// Modal sheets share one queue so only one patient can own the active dialog.
+let activePatientSheet = null;
+const pendingPatientSheets = [];
+function drainPatientSheets(){
+  if(activePatientSheet || document.querySelector('#clearShiftDialog[open]')) return;
+  while(pendingPatientSheets.length){
+    const next = pendingPatientSheets.shift();
+    if(!next.alive()) continue;
+    activePatientSheet = next.owner;
+    next.open();
+    return;
+  }
+}
+document.querySelector('#clearShiftDialog').addEventListener('close', drainPatientSheets);
+function mountPatient(root, seed, page){
+const prefix = root.id + '_';
+const localSelector = sel => sel.replace(/#([\w-]+)/g, (_, id) => '#' + prefix + id);
+const lifecycle = new AbortController();
+const messageMainObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleMessageViewport) : null;
+messageMainObserver?.observe(root.querySelector('.visit-main'));
+lifecycle.signal.addEventListener('abort', () => messageMainObserver?.disconnect(), {once:true});
+function namespaceElement(node){
+  if(node.id){ node.dataset.localId = node.id; node.id = prefix + node.id; }
+  for(const attr of ['for', 'aria-labelledby', 'aria-controls', 'aria-describedby']){
+    if(node.hasAttribute(attr)) node.setAttribute(attr, node.getAttribute(attr).split(/\s+/).map(id => prefix + id).join(' '));
+  }
+}
+root.querySelectorAll('*').forEach(namespaceElement);
+root.setAttribute('aria-labelledby', prefix + 'patientTitle');
+const dialogHost = root.querySelector('[data-local-id="sheetHost"]');
+page.dialogHosts.append(dialogHost);
+
+const LAYOUT_KEY = 'hvnb_current_layout';
+const OFFICE_KEY = 'hvnb_current_office';
+const DEFAULT_BASE = 12;
+const PHARMACY_PRESETS = ['Madison', 'Westgate', 'Maple', 'Refuah'];
+// iOS Safari copies text that starts like "Symptoms: ..." as a web address, and Teams then pastes it
+// as Symptoms:%20Sore%20throat... An invisible zero-width space in front stops it looking like one.
+const COPY_PREFIX = '\u200B';
+const TABS = ['visit', 'check', 'office'];
+const PATIENT_TABS = ['visit', 'check'];
+
+/* ---------- helpers ---------- */
+
+const $ = (sel, scope) => !scope && sel === '#sheetHost' ? dialogHost : (scope || root).querySelector(localSelector(sel));
+const $$ = (sel, scope) => Array.from((scope || root).querySelectorAll(localSelector(sel)));
+
+function h(tag, attrs, ...kids){
+  const n = document.createElement(tag);
+  if(attrs){
+    for(const k of Object.keys(attrs)){
+      const v = attrs[k];
+      if(v === null || v === undefined || v === false) continue;
+      if(k === 'class') n.className = v;
+      else if(k === 'text') n.textContent = v;
+      else if(k === 'value') n.value = v;
+      else if(k === 'data') Object.assign(n.dataset, v);
+      else if(k.slice(0, 2) === 'on' && typeof v === 'function') n.addEventListener(k.slice(2), v);
+      else n.setAttribute(k, v === true ? '' : v);
+    }
+  }
+  namespaceElement(n);
+  for(const kid of kids.flat()){
+    if(kid === null || kid === undefined || kid === false) continue;
+    n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  }
+  return n;
+}
+
+function uid(p){ return (p || 'x') + Math.random().toString(36).slice(2, 9); }
+function norm(s){ return String(s == null ? '' : s).trim().toLowerCase(); }
+function fmtDayTime(t){
+  try{
+    const d = new Date(t);
+    const today = d.toDateString() === new Date().toDateString();
+    return (today ? 'Today ' : d.toLocaleDateString([], {weekday:'short', month:'numeric', day:'numeric'}) + ', ') + fmtTime(t);
+  }catch(e){ return ''; }
+}
+
+function fmtDay(t){ try{ return new Date(t).toLocaleDateString([], {weekday:'long', month:'short', day:'numeric'}); }catch(e){ return 'an earlier day'; } }
 
 function store(kind){ try{ return kind === 'local' ? window.localStorage : window.sessionStorage; }catch(e){ return null; } }
 function readJSON(kind, key){

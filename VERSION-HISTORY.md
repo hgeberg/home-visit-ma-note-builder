@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.4.2 — Shift PDF export fix (December 1, 2026)
+
+The Clear shift screen can now reach the PDF generator and its time formatter. Previously, saving a shift with patient visits stopped at “The PDF could not be prepared” before it could offer the file.
+
 ## v9.4.1: Daily patient summary PDF (November 27, 2026)
 
 The Clear shift review offers Save shift summary PDF for all Patients Seen visits, including archived visits and visits from earlier houses. The file is generated on-device, dated from the shift's visits and paginated. It opens the device's file share sheet when supported, otherwise offers a PDF download. Canceling the share or an export failure leaves the shift unchanged. Clearing remains a separate explicit confirmation.
