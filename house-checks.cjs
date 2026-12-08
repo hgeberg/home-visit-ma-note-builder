@@ -1,7 +1,7 @@
 /* House navigation: isolated Chrome contexts with synthetic patients only. */
 const fs = require('node:fs'), http = require('node:http'), assert = require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./qa/form-fixtures.cjs');
 const tests = [], test = (name, run) => tests.push({name, run});
 const patient = (p, n=0) => p.locator('.patient').nth(n);
 const field = (p, id, n=0) => patient(p,n).locator('[data-local-id="'+id+'"]');
@@ -169,6 +169,7 @@ test('Clear shift removes every house and starts one blank page with history col
   const q=await c.newPage();await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();await seed(q,'SYNTHETIC OTHER TAB');
   await p.locator('#patientNavSummary').click();
   await p.locator('#clearShiftBtn').click();await p.locator('#confirmClearShift').click();
+  await answerClearQuestion(p);
   await q.waitForFunction(()=>document.querySelector('[data-local-id="f_name"]').value==='');
   for(const page of [p,q]){
     assert.equal(await page.locator('.patient').count(),1);assert.equal(await visibleCount(page),1);

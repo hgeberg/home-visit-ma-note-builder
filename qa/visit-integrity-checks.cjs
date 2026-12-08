@@ -77,7 +77,8 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
     setTimeout:() => 1, clearTimeout(){}, scheduleMessageViewport(){},
     navigator:{},
     URL:{createObjectURL:()=> 'blob:synthetic-summary', revokeObjectURL(){}},
-    makeShiftSummaryPdf(visits){ environment.exportedVisits = clone(visits); return {blob:{},filename:'Patient-summary.pdf'}; }
+    fmtTime:() => '9:15 AM',
+    makeShiftSummaryPdf(records){ environment.exportedRecords = clone(records); return {blob:{},filename:'Patient-summary.pdf'}; }
   };
   environment.mountPatient = (root, seed, page) => {
     environment.page = page;
@@ -110,6 +111,7 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
         name:() => String(V.name || '').trim(),
         progress:visitProgress,
         snapshotMessageStatus:visit => messageStatus(visit.vals, visit.meta || {}, visit.layout),
+        visitRecord:visit => visitRecord(visit),
         output:() => buildOutput(V).text,
         setValues:value => { V = clone(value); },
         setMeta:value => { M = restoreMeta(value); },
@@ -133,7 +135,7 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
   vm.runInContext(section('function createPatientPage(){', '\nlet initialized = false;') + '\ncreatePatientPage();', environment);
   return {
     page:environment.page, document, local, session,
-    get exportedVisits(){ return environment.exportedVisits; },
+    get exportedRecords(){ return environment.exportedRecords; },
     get offeredDraft(){ return environment.offeredDraft; },
     get patients(){ return mounted.filter(patient => !patient.destroyed); },
     get first(){ return this.patients[0]; }
@@ -154,14 +156,61 @@ check('PDF export uses all current and archived Patients Seen records without wr
   a.page.saveDraft();
   const localBefore = a.local.getItem('hvnb_current_app_draft'), sessionBefore = a.session.getItem('hvnb_current_draft');
   a.page.openShiftReview();
-  a.page.exportShiftPdf();
-  assert.deepEqual(a.exportedVisits.map(visit=>visit.meta.visitId), ['visit-archived','visit-current']);
+  a.page.exportShiftPdf('review');
+  assert.deepEqual(a.exportedRecords.map(record=>record.visitId), ['visit-archived','visit-current']);
+  assert.deepEqual(a.exportedRecords.map(record=>record.name), ['SYNTHETIC PATIENT','SYNTHETIC CURRENT']);
+  assert.equal(a.local.getItem('hvnb_current_shift_pdf'), null, 'A file that was only prepared does not count as saved');
   assert.equal(a.document.querySelector('#downloadShiftPdf').href,'blob:synthetic-summary');
   assert.equal(a.document.querySelector('#downloadShiftPdf').hidden,false);
   assert.equal(a.page.seenVisits().length,2);
   assert.equal(a.local.getItem('hvnb_current_app_draft'),localBefore);
   assert.equal(a.session.getItem('hvnb_current_draft'),sessionBefore);
   assert.equal(a.document.querySelector('#clearShiftDialog').open,true);
+});
+
+check('A visit in the PDF has every current answer, units and checklist ticks, and never an answer that no longer applies', () => {
+  const a = app(), p = a.first;
+  const record = p.visitRecord({layout:clone(p.getLayout()), meta:{visitId:'visit-record', seenAt:1000}, vals:{
+    name:' SYNTHETIC RECORD ', dob:'02/30/2000', correction:'SYNTHETIC spelling\nfix', abx:'No', abx_name:'SYNTHETIC STALE', abx_when:'SYNTHETIC STALE',
+    exposure:'No', exposureto:'SYNTHETIC STALE', preg:'No', pregtype:'Pregnant', weight:'45', temp:'', temp_reason:'Refused', height_ft:'5', height_in:'1',
+    notes:'Line one\n\nLine three', k_confirm:true, k_script:true, inspic:true}});
+  const items = Object.fromEntries(record.sections.flatMap(section => section.items.map(item => [section.title + ' / ' + item.label, item.value])));
+  assert.equal(record.name, 'SYNTHETIC RECORD');
+  assert.equal(record.dobValid, false, 'An impossible DOB is marked');
+  assert.equal(record.correction, 'SYNTHETIC spelling; fix');
+  assert.equal(items['Symptoms & history / Recent antibiotics'], 'No');
+  assert.equal(items['Symptoms & history / Exposure'], 'No');
+  assert.equal(items['Symptoms & history / Nursing / pregnant'], 'No');
+  assert.ok(!JSON.stringify(record).includes('SYNTHETIC STALE') && !JSON.stringify(record).includes('Pregnant'), 'Answers that no longer apply are left out');
+  assert.equal(items['Vitals / Weight'], '45 lb');
+  assert.equal(items['Vitals / Height'], '5 ft 1 in');
+  assert.equal(items['Vitals / Temperature not obtained'], 'Refused');
+  assert.equal(items['Notes / '], 'Line one\n\nLine three', 'Notes keep their blank lines');
+  assert.equal(items['At the door / Insurance card photo'], 'Taken');
+  const done = record.sections.find(section => section.title === 'Checklist done').items.map(item => item.value);
+  assert.ok(done.includes('Confirmed name, DOB, spelling and phone number'));
+  assert.ok(!done.includes('Took a pic of the blood work script'), 'A checklist tick that no longer applies is left out');
+});
+
+check('Clear everything asks first when no PDF of the shift was saved, and Go back clears nothing', () => {
+  const a = app(), p = a.first;
+  seedVisit(p, 'visit-unsaved');
+  a.page.saveDraft();
+  const generation = a.page.generation();
+  a.page.openShiftReview();
+  a.document.querySelector('#confirmClearShift').click();
+  assert.equal(a.document.querySelector('#clearUnsavedDialog').open, true);
+  assert.equal(a.document.querySelector('#clearUnsavedText').textContent, 'You haven’t saved a PDF of this shift yet. Clearing removes this patient for good.');
+  assert.equal(a.page.generation(), generation, 'Nothing is cleared while the question is open');
+  a.document.querySelector('#unsavedGoBack').click();
+  assert.equal(a.document.querySelector('#clearUnsavedDialog').open, false);
+  assert.equal(a.document.querySelector('#clearShiftDialog').open, true);
+  assert.equal(a.page.seenVisits().length, 1);
+  a.document.querySelector('#confirmClearShift').click();
+  a.document.querySelector('#unsavedClear').click();
+  assert.notEqual(a.page.generation(), generation, 'Clear without saving clears the shift');
+  assert.equal(a.page.seenVisits().length, 0);
+  assert.equal(a.document.querySelector('#clearUnsavedDialog').open, false);
 });
 
 check('Deleting an uncopied household patient removes its live form and archived visit, not the other patient', () => {

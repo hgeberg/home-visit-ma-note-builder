@@ -1,8 +1,8 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.4.2.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.5.0.
 
-In the Clear shift confirmation, Save shift summary PDF creates a dated, paginated PDF of all current-shift Patients Seen visits, including archived visits, entered symptoms, vitals, tests and results, labs, and notes. On iPad, use Save to Files in the share sheet; browsers without file sharing offer a download link. Exporting or canceling the share leaves the shift intact. Choose Clear everything separately after saving. PDF generation is local and works offline.
+Save shift summary PDF, in Patients Seen and in the Clear shift review, makes a PDF of every visit in the current shift, including archived visits. Each visit lists every entered answer by the same rules as its Teams message, so an answer that no longer applies is never printed, along with the Correction, Checklist ticks that apply, the Office follow-up state and answers kept from an earlier form. Entries the message cannot use, such as an impossible DOB, are printed as typed and marked. The title, date and file name come from the days the visits were seen, not the day the PDF is saved: one day gives `Patient-summary-YYYY-MM-DD.pdf`, several days give a date range. Continued pages repeat the patient's name and DOB, pages are numbered, and the text can be searched and copied. On iPad, use Save to Files in the share sheet; browsers without file sharing offer a download link. When the shift has visits that are not in a saved PDF, Clear everything asks first, with Save PDF first, Go back and Clear without saving. The device remembers only a fingerprint of the last saved PDF, under `hvnb_current_shift_pdf`, and clearing the shift removes it. Saving or canceling the share never clears anything. PDF generation is local and works offline.
 
 One-tap shortcuts such as NKDA, None and N/A ask before they replace an answer that was typed or built from other choices. The prompt shows what is entered and offers Keep what is entered or Replace. Empty fields, a shortcut’s own value, and switching between one-tap values still change at once, and shortcuts that add to a list never ask.
 
@@ -73,6 +73,10 @@ npm test
 `node qa/printing-checks.cjs` runs focused printing-gate browser checks using mocked API responses and synthetic credentials.
 
 `node qa/guideline-checks.cjs` runs focused NJ-guideline browser checks for vital reminders, flu preferences, lab reminders, the UTI checklist, saved-form migration, and narrow-screen layout using synthetic patients.
+
+`node qa/shift-pdf-checks.cjs` reads the shift PDF the app shares, with synthetic patients, and checks its contents, dates, file name and searchable text, and the question before clearing an unsaved shift.
+
+Pushes to `main` publish the live site through the `deploy` job of Regression checks, after every other job passes, once Settings > Pages > Source is set to GitHub Actions. While Pages still publishes from the branch, that job is skipped and the run shows a warning.
 
 `npm run test:source` runs deterministic recovery, visit integrity, antibiotic, printing-controller, and service-worker checks without a browser. `node qa/run-checks.cjs storage` runs one browser group; the other groups are `layout`, `features`, and `installed`.
 

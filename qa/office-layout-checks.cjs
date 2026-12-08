@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({name, run});
 const appUrl = 'https://office-layouts.invalid/';
@@ -58,6 +58,7 @@ async function clearPatient(page, n = 0){
 async function clearShift(page){
   await page.locator('#clearShiftBtn').click();
   await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   await page.locator('#clearShiftDialog').waitFor({state:'hidden'});
 }
 const failWrites = (page, key) => page.evaluate(key => {

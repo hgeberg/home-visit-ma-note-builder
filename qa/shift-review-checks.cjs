@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
 
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run) => tests.push({name, run});
@@ -233,6 +233,7 @@ test('Incomplete Office patients are listed before clearing, open the Incomplete
   assert.equal(await page.locator('#shiftReviewList button').count(), 0);
   assert.match(await page.locator('#shiftReviewSummary').innerText(), /^No uncopied messages.*Incomplete Office patients/);
   await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   assert.equal(await page.locator('#clearShiftDialog').isVisible(), false);
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_office') || '[]')), [], 'Clear everything still removes Completed entries');
 });
@@ -267,6 +268,7 @@ test('Cancel and Escape keep patient work; confirming clear resets search and al
   await review(page); await page.locator('#cancelClearShift').click();
   assert.equal(await local(page, 'f_name').inputValue(), 'SYNTHETIC KEEP UNTIL CLEAR');
   await review(page); await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   assert.equal(await page.locator('#clearShiftDialog').isVisible(), false);
   assert.equal(await page.locator('#patients .patient').count(), 1);
   assert.equal(await local(page, 'f_name').inputValue(), '');
