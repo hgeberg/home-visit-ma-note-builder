@@ -172,7 +172,7 @@ check('A visit in the PDF has every current answer, units and checklist ticks, a
   const a = app(), p = a.first;
   const record = p.visitRecord({layout:clone(p.getLayout()), meta:{visitId:'visit-record', seenAt:1000}, vals:{
     name:' SYNTHETIC RECORD ', dob:'02/30/2000', correction:'SYNTHETIC spelling\nfix', abx:'No', abx_name:'SYNTHETIC STALE', abx_when:'SYNTHETIC STALE',
-    exposure:'No', exposureto:'SYNTHETIC STALE', preg:'No', pregtype:'Pregnant', weight:'45', temp:'', temp_reason:'Refused', height_ft:'5', height_in:'1',
+    exposure:'No', exposureto:'SYNTHETIC STALE', preg:'No', pregtype:'Pregnant', weight:'45', weight_reason:'SYNTHETIC STALE', bloodreason:'SYNTHETIC STALE', temp:'', temp_reason:'Refused', height_ft:'5', height_in:'1',
     notes:'Line one\n\nLine three', k_confirm:true, k_script:true, inspic:true}});
   const items = Object.fromEntries(record.sections.flatMap(section => section.items.map(item => [section.title + ' / ' + item.label, item.value])));
   assert.equal(record.name, 'SYNTHETIC RECORD');
