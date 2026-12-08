@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
 
 const origin = 'https://visit-concurrency.test/';
 const html = fs.readFileSync(path.resolve(__dirname, '..', 'index.html'), 'utf8');
@@ -62,11 +62,13 @@ test('Clear confirmation refuses a stale review and the current tab can clear sa
   const newer = await draft(second);
   assert.doesNotMatch(await first.locator('#shiftReviewList').innerText(), /UNREVIEWED/);
   await first.locator('#confirmClearShift').click();
+  await answerClearQuestion(first);
   assert.match(await first.locator('#clearShiftError').innerText(), /Nothing was cleared/);
   assert.deepEqual(await draft(first), newer);
   await openClear(second);
   assert.match(await second.locator('#shiftReviewList').innerText(), /UNREVIEWED/);
   await second.locator('#confirmClearShift').click();
+  await answerClearQuestion(second);
   await first.waitForFunction(() => document.querySelector('[data-local-id="f_name"]').value === '');
   assert.equal(await draft(first), null);
   await field(first, 'f_name').fill('SYNTHETIC NEW SHIFT');
@@ -157,6 +159,7 @@ test('Clear and retry remove both migrated legacy patient keys without deleting 
   });
   await openClear(page);
   await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   assert.equal(await page.locator('#shiftClearWarning').isVisible(), true);
   assert.equal(await page.evaluate(() => localStorage.getItem('hvnb_office')), null);
   assert.notEqual(await page.evaluate(() => sessionStorage.getItem('hvnb_draft')), null);

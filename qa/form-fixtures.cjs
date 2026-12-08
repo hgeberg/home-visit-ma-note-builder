@@ -34,4 +34,11 @@ async function acknowledgeCopyWarning(page){
   if(await warning.count()) await warning.click();
 }
 
-module.exports = {defaultLayout, installSavedLayout, acknowledgeCopyWarning};
+// Clear everything asks first when the shift has visits that are not in a saved PDF. Checks about
+// clearing itself answer the real question with Clear without saving.
+async function answerClearQuestion(page){
+  const question = page.locator('#clearUnsavedDialog');
+  if(await question.isVisible()) await question.locator('#unsavedClear').click();
+}
+
+module.exports = {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion};

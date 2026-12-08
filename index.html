@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.4.2">
+<meta name="note-builder-version" content="v9.5.0">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -368,6 +368,10 @@ dialog.scrim::backdrop{background:transparent}
 .sheet .btns{display:grid;gap:8px;margin-top:14px}
 .sheet .btns .btn{min-height:46px}
 .sheet .btn:disabled{opacity:.5;cursor:default}
+a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
+#clearShiftError:empty,.pdf-status:empty{min-height:0;margin:0}
+.seen-pdf{display:grid;gap:8px;margin:4px 0 12px}
+.seen-pdf .btn:disabled{opacity:.5;cursor:default}
 .steplist{margin:4px 0 8px;padding-left:20px;display:grid;gap:4px}
 .preview{margin:0 0 6px;padding:10px 12px;border-radius:10px;background:var(--out-bg);color:var(--out-ink);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 .vital-copy-review{min-width:0;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:10px}
@@ -386,7 +390,7 @@ dialog.scrim::backdrop{background:transparent}
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.4.2</b> · All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
+    <p class="sub"><b>v9.5.0</b> · All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
     <p class="sub"><a href="previous-version.html" target="_blank" rel="noopener">Open original v8.7</a> · <a href="backups/before-office-overnights-2026-10-11/index.html" target="_blank" rel="noopener">Open previous v8.8</a></p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div class="offline-status small"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></div>
@@ -435,6 +439,11 @@ dialog.scrim::backdrop{background:transparent}
   <section id="seenSection" class="seen-section" role="tabpanel" aria-labelledby="view-seen" hidden>
     <h2 id="seenHeading" tabindex="-1">Patients Seen</h2>
     <p class="office-summary">All patients from this shift, with or without tests. Visits save automatically as you enter them. Delete a canceled, uncopied patient from their house to remove that visit; copied visits stay here until you clear the shift.</p>
+    <div class="seen-pdf">
+      <button type="button" class="btn" id="seenSavePdf">Save shift summary PDF</button>
+      <a class="btn" id="seenDownloadPdf" target="_blank" rel="noopener" hidden>Open / download PDF</a>
+      <p id="seenPdfStatus" class="small pdf-status" role="status" aria-live="polite"></p>
+    </div>
     <div class="patient-search">
       <label class="flabel" for="seenSearch">Find a saved visit</label>
       <div class="patient-search-controls"><input class="inp" type="search" id="seenSearch" placeholder="Name or DOB" autocomplete="off" aria-controls="seenList"><button type="button" class="btn small" id="clearSeenSearch">Clear search</button></div>
@@ -481,14 +490,23 @@ dialog.scrim::backdrop{background:transparent}
   <ul id="shiftReviewList" class="shift-review-list"></ul>
   <p>This removes every patient form, Patients Seen visit, saved draft and Office entry, including unfinished information. It starts one blank patient for your next shift. Your layout settings stay.</p>
   <p>Other tabs running this version in the same browser will also reset. This cannot be undone.</p>
-  <p class="small">Optional: save a PDF summary of every visit in Patients Seen before clearing. On iPad, choose Save to Files in the share sheet, then return here to clear the shift.</p>
-  <p id="shiftPdfStatus" class="small" role="status" aria-live="polite"></p>
+  <p class="small">Save a PDF of every visit in Patients Seen before clearing. On iPad, choose Save to Files in the share sheet, then return here to clear the shift.</p>
+  <p id="shiftPdfStatus" class="small pdf-status" role="status" aria-live="polite"></p>
   <div id="clearShiftError" class="err" role="alert"></div>
   <div class="btns">
     <button type="button" class="btn primary" id="saveShiftPdfBtn">Save shift summary PDF</button>
     <a class="btn" id="downloadShiftPdf" target="_blank" rel="noopener" hidden>Open / download PDF</a>
     <button type="button" class="btn" id="cancelClearShift" autofocus>Cancel</button>
     <button type="button" class="btn solid danger" id="confirmClearShift">Clear everything</button>
+  </div>
+</dialog>
+<dialog class="sheet" id="clearUnsavedDialog" aria-labelledby="clearUnsavedTitle" aria-describedby="clearUnsavedText">
+  <h3 id="clearUnsavedTitle">Clear without saving a PDF?</h3>
+  <p id="clearUnsavedText"></p>
+  <div class="btns">
+    <button type="button" class="btn primary" id="unsavedSavePdf">Save PDF first</button>
+    <button type="button" class="btn" id="unsavedGoBack">Go back</button>
+    <button type="button" class="btn solid danger" id="unsavedClear">Clear without saving</button>
   </div>
 </dialog>
 <template id="patientTemplate">
@@ -640,124 +658,212 @@ function migrateStorage(){
 
 function fmtTime(t){ try{ return new Date(t).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}); }catch(e){ return ''; } }
 
-// Build a PDF entirely on the device. Canvas preserves the names, symbols and
-// scripts the browser can render, without fetching fonts, libraries or patient data.
-function makeShiftSummaryPdf(visits){
-  const W = 612, H = 792, scale = 2, margin = 38, bottom = H - 45;
-  const pages = [];
-  const dates = visits.map(v => Number(v.meta?.seenAt)).filter(t => Number.isFinite(t) && t > 0).sort((a,b) => a-b);
-  const date = t => new Date(t).toLocaleDateString([], {year:'numeric', month:'short', day:'numeric'});
-  const localDateKey = t => {
+// Build the shift PDF entirely on the device: nothing is fetched or sent anywhere. Each page is
+// drawn on a canvas, so every name, symbol and script the iPad can show prints as it appears.
+// Under each page lies an invisible copy of its text in Helvetica, which has Arial's letter
+// widths, so a PDF reader can search the summary and copy from it. Characters outside that
+// font's Latin set (Hebrew or emoji, for example) appear only in the picture.
+function makeShiftSummaryPdf(records){
+  const W = 612, H = 792, scale = 3, margin = 40, top = 104, bottom = H - 58;
+  const fullWidth = W - 2 * margin, labelWidth = 102, textX = margin + 112, textWidth = W - margin - textX;
+  const colors = {ink:'#15202b', muted:'#475569', heading:'#142c49', alert:'#9f1239', rule:'#cbd5e1', soft:'#e2e8f0'};
+  const fontOf = (size, bold) => (bold ? 'bold ' : '') + size + 'px Arial, Helvetica, sans-serif';
+  const measurer = document.createElement('canvas').getContext('2d');
+  if(!measurer) throw Error('PDF rendering unavailable');
+  const widthOf = (text, size, bold) => { measurer.font = fontOf(size, bold); return measurer.measureText(text).width; };
+  const letters = word => typeof Intl === 'object' && typeof Intl.Segmenter === 'function'
+    ? Array.from(new Intl.Segmenter(undefined, {granularity:'grapheme'}).segment(word), part => part.segment) : Array.from(word);
+
+  // Dates come only from when the patients were seen, never from when the PDF is made.
+  const validTime = t => Number.isFinite(t) && t > 0;
+  const dayKey = t => {
     const d = new Date(t);
-    return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+    return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
   };
-  const first = dates[0] || Date.now(), last = dates[dates.length-1] || first;
-  const period = date(first) + (localDateKey(first) === localDateKey(last) ? '' : ' - ' + date(last));
-  const filename = 'Patient-summary-' + localDateKey(first) +
-    (localDateKey(first) === localDateKey(last) ? '' : '-to-' + localDateKey(last)) + '.pdf';
-  const bodyFont = '11px Arial, sans-serif', titleFont = 'bold 14px Arial, sans-serif';
-  let canvas, ctx, y, patientNumber = 0;
-  function write(text, x, baseline, font, color = '#15202b'){
-    ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left';
-    ctx.fillText(text, x, baseline);
+  const dateText = (t, options) => new Date(t).toLocaleDateString([], options);
+  const times = records.map(record => record.seenAt).filter(validTime).sort((a, b) => a - b);
+  const first = times.length ? times[0] : Date.now(), last = times.length ? times[times.length - 1] : first;
+  const oneDay = dayKey(first) === dayKey(last);
+  let period;
+  if(oneDay) period = dateText(first, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+  else if(new Date(first).getFullYear() === new Date(last).getFullYear()){
+    const sameMonth = new Date(first).getMonth() === new Date(last).getMonth();
+    period = dateText(first, {month:'long', day:'numeric'}) + ' to ' + (sameMonth ? new Date(last).getDate() : dateText(last, {month:'long', day:'numeric'})) + ', ' + new Date(last).getFullYear();
+  }else period = dateText(first, {month:'long', day:'numeric', year:'numeric'}) + ' to ' + dateText(last, {month:'long', day:'numeric', year:'numeric'});
+  const filename = 'Patient-summary-' + dayKey(first) + (oneDay ? '' : '-to-' + dayKey(last)) + '.pdf';
+  const title = oneDay ? 'Daily patient summary' : 'Patient summary';
+  const count = records.length + (records.length === 1 ? ' patient' : ' patients');
+  const when = t => oneDay ? fmtTime(t) : dateText(t, {weekday:'short', month:'short', day:'numeric'}) + ', ' + fmtTime(t);
+  const messageText = record => {
+    if(record.message === 'not-copied') return 'Not copied to Teams';
+    if(!validTime(record.sentAt)) return '';
+    if(record.message === 'copied') return 'Copied to Teams ' + when(record.sentAt);
+    return record.message === 'changed' ? 'Changed after it was copied to Teams ' + when(record.sentAt) : '';
+  };
+
+  // Lines of text that fit `max`. Runs are [{text, bold}]; a newline starts a new line and blank
+  // lines are kept. Each line is a list of segments, with x measured from the line's start.
+  function wrap(runs, size, max){
+    const lines = [[]], space = widthOf(' ', size, false);
+    let width = 0;
+    const place = (text, bold) => {
+      let line = lines[lines.length - 1];
+      const w = widthOf(text, size, bold);
+      if(line.length && width + space + w > max){ line = []; lines.push(line); width = 0; }
+      if(!line.length && w > max){
+        // A word longer than the line breaks between letters.
+        let part = '';
+        for(const letter of letters(text)){
+          if(part && widthOf(part + letter, size, bold) > max){ line.push({text:part, bold}); line = []; lines.push(line); part = ''; }
+          part += letter;
+        }
+        line.push({text:part, bold}); width = widthOf(part, size, bold);
+        return;
+      }
+      width += (line.length ? space : 0) + w;
+      line.push({text, bold});
+    };
+    for(const run of runs){
+      String(run.text).split('\n').forEach((paragraph, i) => {
+        if(i){ lines.push([]); width = 0; }
+        for(const word of paragraph.split(/[ \t\r\f\v]+/).filter(Boolean)) place(word, !!run.bold);
+      });
+    }
+    return lines.map(words => {
+      const segments = [];
+      let x = 0;
+      words.forEach((word, i) => {
+        if(i) x += space;
+        const previous = segments[segments.length - 1];
+        if(previous && previous.bold === word.bold) previous.text += ' ' + word.text;
+        else segments.push({text:word.text, bold:word.bold, x});
+        x += widthOf(word.text, size, word.bold);
+      });
+      return segments;
+    });
   }
-  function startPage(continued = false){
-    canvas = document.createElement('canvas'); canvas.width = W*scale; canvas.height = H*scale;
-    ctx = canvas.getContext('2d', {alpha:false});
+
+  // Lay out every page first, so each footer can give the page count.
+  const pages = [];
+  let page = null, y = 0, continuing = '';
+  const addText = (text, x, baseline, size, bold, color, align = 'left') => page.ops.push({type:'text', text, x, y:baseline, size, bold, color, align});
+  const addRule = (yAt, color) => page.ops.push({type:'rule', y:yAt, color});
+  const draw = (segments, x, baseline, size, color) => segments.forEach(segment => addText(segment.text, x + segment.x, baseline, size, segment.bold, color));
+  function startPage(){
+    page = {ops:[]}; pages.push(page);
+    addText(title, margin, 50, 19, true, colors.heading);
+    addText(period + '  ·  ' + count, margin, 70, 11, false, colors.muted);
+    addRule(84, colors.rule);
+    y = top;
+    if(continuing){
+      for(const line of wrap([{text:continuing, bold:true}], 12, fullWidth)){ draw(line, margin, y, 12, colors.heading); y += 16; }
+      y += 4;
+    }
+  }
+  // `y` is the next baseline. Keep `extra` more points of the same group on this page.
+  const ensure = (extra = 0) => { if(!page || y + extra > bottom) startPage(); };
+  function block(runs, size, leading, color){
+    for(const line of wrap(runs, size, fullWidth)){ ensure(); draw(line, margin, y, size, color); y += leading; }
+  }
+  function sectionRow(label, runs){
+    const labels = wrap([{text:label, bold:true}], 9.5, labelWidth), lines = wrap(runs, 10.5, textWidth);
+    let labelPage = null;
+    for(let i = 0; i < Math.max(labels.length, lines.length); i++){
+      ensure();
+      // A section that continues on a new page repeats its label there.
+      const repeat = labelPage !== page && i > 0;
+      const label = repeat ? labels[0] : labels[i];
+      if(label) draw(label, margin, y, 9.5, colors.muted);
+      labelPage = page;
+      if(lines[i]) draw(lines[i], textX, y, 10.5, colors.ink);
+      y += 14;
+    }
+    y += 3;
+  }
+  records.forEach((record, index) => {
+    const heading = (index + 1) + '. ' + (record.name || 'Unnamed patient');
+    const dob = record.dob ? 'DOB ' + record.dob + (record.dobValid === false ? ' (as typed; not a valid date)' : '') : 'DOB not entered';
+    continuing = '';
+    // A patient's name, details and first lines start together on one page.
+    ensure(62);
+    if(y > top){ addRule(y - 10, colors.soft); y += 8; }
+    block([{text:heading, bold:true}], 13.5, 18, colors.heading);
+    continuing = heading + ' (continued)\u00A0·  ' + dob;
+    const details = [dob, validTime(record.seenAt) ? 'Seen ' + when(record.seenAt) : '', messageText(record),
+      record.office ? 'Office follow-up: ' + record.office : ''].filter(Boolean);
+    block([{text:details.join('\u00A0·  ')}], 10, 13, colors.muted);
+    y += 4;
+    if(record.correction) block([{text:'Correction:', bold:true}, {text:record.correction}], 10.5, 14, colors.alert);
+    for(const section of record.sections || []){
+      const runs = [];
+      for(const item of section.items){
+        // A no-break space keeps each separator on the line of the item before it.
+        if(runs.length) runs[runs.length - 1].text += '\u00A0·';
+        if(item.label) runs.push({text:item.label + ':', bold:true});
+        runs.push({text:item.value});
+      }
+      if(runs.length) sectionRow(section.title, runs);
+    }
+    y += 12;
+  });
+  if(!pages.length) startPage();
+
+  // The invisible text uses the PDF standard fonts, which can show the Windows Latin set.
+  const WIN_ANSI = {0x20AC:0x80, 0x201A:0x82, 0x0192:0x83, 0x201E:0x84, 0x2026:0x85, 0x2020:0x86, 0x2021:0x87, 0x02C6:0x88,
+    0x2030:0x89, 0x0160:0x8A, 0x2039:0x8B, 0x0152:0x8C, 0x017D:0x8E, 0x2018:0x91, 0x2019:0x92, 0x201C:0x93, 0x201D:0x94,
+    0x2022:0x95, 0x2013:0x96, 0x2014:0x97, 0x02DC:0x98, 0x2122:0x99, 0x0161:0x9A, 0x203A:0x9B, 0x0153:0x9C, 0x017E:0x9E, 0x0178:0x9F};
+  const ansi = letter => {
+    const code = letter.codePointAt(0);
+    return (code >= 32 && code < 127) || (code >= 160 && code < 256) ? code : WIN_ANSI[code] ?? null;
+  };
+  const number = n => String(Math.round(n * 100) / 100);
+  function hiddenText(text, x, baseline, size, bold){
+    let out = '', run = '', start = 0, offset = 0;
+    const flush = () => {
+      if(run) out += '/F' + (bold ? 2 : 1) + ' ' + number(size) + ' Tf 1 0 0 1 ' + number(x + widthOf(text.slice(0, start), size, bold)) + ' ' + number(H - baseline) + ' Tm <' + run + '> Tj\n';
+      run = '';
+    };
+    for(const letter of text){
+      const code = ansi(letter);
+      if(code === null) flush();
+      else{ if(!run) start = offset; run += code.toString(16).padStart(2, '0'); }
+      offset += letter.length;
+    }
+    flush();
+    return out;
+  }
+
+  const enc = new TextEncoder(), rendered = [];
+  pages.forEach((laidOut, index) => {
+    laidOut.ops.push({type:'text', text:'Confidential patient information', x:margin, y:H - 28, size:8.5, bold:false, color:colors.muted, align:'left'},
+      {type:'text', text:'Page ' + (index + 1) + ' of ' + pages.length, x:W - margin, y:H - 28, size:8.5, bold:false, color:colors.muted, align:'right'});
+    const canvas = document.createElement('canvas'); canvas.width = W * scale; canvas.height = H * scale;
+    const ctx = canvas.getContext('2d', {alpha:false});
     if(!ctx) throw Error('PDF rendering unavailable');
-    ctx.scale(scale, scale); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,W,H);
-    write('Daily patient summary', margin, 45, 'bold 22px Arial, sans-serif', '#142c49');
-    write(period + '  |  ' + visits.length + (visits.length === 1 ? ' visit' : ' visits'), margin, 66, '12px Arial, sans-serif', '#475569');
-    ctx.strokeStyle = '#cbd5e1'; ctx.beginPath(); ctx.moveTo(margin,78); ctx.lineTo(W-margin,78); ctx.stroke();
-    y = 98;
-    if(continued){ write('Patient ' + patientNumber + ' (continued)', margin, y, titleFont); y += 20; }
-  }
-  function finishPage(){
-    write('Confidential patient summary', margin, H-24, '9px Arial, sans-serif', '#475569');
-    ctx.font = '9px Arial, sans-serif'; ctx.textAlign = 'right'; ctx.fillStyle = '#475569';
-    ctx.fillText('Page ' + (pages.length+1), W-margin, H-24);
-    const url = canvas.toDataURL('image/jpeg', 0.90);
+    ctx.scale(scale, scale); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H);
+    let layer = '';
+    for(const op of laidOut.ops){
+      if(op.type === 'rule'){
+        ctx.strokeStyle = op.color; ctx.lineWidth = 0.75;
+        ctx.beginPath(); ctx.moveTo(margin, op.y); ctx.lineTo(W - margin, op.y); ctx.stroke();
+        continue;
+      }
+      ctx.font = fontOf(op.size, op.bold); ctx.fillStyle = op.color; ctx.textAlign = op.align;
+      ctx.fillText(op.text, op.x, op.y);
+      layer += hiddenText(op.text, op.align === 'right' ? op.x - widthOf(op.text, op.size, op.bold) : op.x, op.y, op.size, op.bold);
+    }
+    const url = canvas.toDataURL('image/jpeg', 0.9);
     if(!url.startsWith('data:image/jpeg;base64,')) throw Error('PDF page generation failed');
-    const decoded = atob(url.slice(url.indexOf(',')+1));
-    pages.push(Uint8Array.from(decoded, c => c.charCodeAt(0)));
+    const decoded = atob(url.slice(url.indexOf(',') + 1)), image = new Uint8Array(decoded.length);
+    for(let i = 0; i < decoded.length; i++) image[i] = decoded.charCodeAt(i);
     // Release the full-sized bitmap before rendering the next page.
     canvas.width = canvas.height = 1;
-  }
-  function ensure(height, continued = true){
-    if(y + height <= bottom) return;
-    finishPage(); startPage(continued);
-  }
-  function wrap(text, font){
-    ctx.font = font;
-    const max = W-2*margin, lines = [];
-    for(const para of String(text).split(/\r?\n/)){
-      let line = '';
-      for(const word of para.trim().split(/\s+/).filter(Boolean)){
-        const candidate = line ? line + ' ' + word : word;
-        if(ctx.measureText(candidate).width <= max){ line = candidate; continue; }
-        if(line){ lines.push(line); line = ''; }
-        for(const ch of word){
-          if(line && ctx.measureText(line + ch).width > max){ lines.push(line); line = ''; }
-          line += ch;
-        }
-      }
-      if(line) lines.push(line);
-    }
-    return lines;
-  }
-  function block(text, font = bodyFont, leading = 15){
-    for(const line of wrap(text, font)){
-      ensure(leading); write(line, margin, y, font); y += leading;
-    }
-  }
-  const entered = value => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
-  startPage();
-  visits.forEach((visit, index) => {
-    patientNumber = index+1;
-    const v = visit.vals || {};
-    const field = (label, value) => { const val = entered(value); if(val) block(label + ': ' + val); };
-    const combined = (label, pairs) => {
-      const detail = pairs.map(([key,value]) => entered(value) ? key + ' ' + entered(value) : '').filter(Boolean);
-      if(detail.length) block(label + ': ' + detail.join('  |  '));
-    };
-    ensure(65, false);
-    if(y > 98){
-      ctx.strokeStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(margin,y-3); ctx.lineTo(W-margin,y-3); ctx.stroke();
-      y += 13;
-    }
-    block(patientNumber + '. ' + (entered(v.name) || 'Unnamed patient'), titleFont, 19);
-    const seenAt = Number(visit.meta?.seenAt);
-    combined('Visit', [['DOB',v.dob], ['Entered',Number.isFinite(seenAt) && seenAt > 0 ? date(seenAt) + ', ' + fmtTime(seenAt) : '']]);
-    combined('Symptoms', [['',v.symptoms], ['Duration:',v.duration]]);
-    combined('History', [['Allergies:',v.allergies], ['Conditions:',v.history], ['Daily meds:',v.meds],
-      ['Recent antibiotics:',[entered(v.abx_name), entered(v.abx_when)].filter(Boolean).join(', ') || entered(v.abx)]]);
-    const height = [entered(v.height_ft) && entered(v.height_ft)+' ft', entered(v.height_in) && entered(v.height_in)+' in'].filter(Boolean).join(' ');
-    combined('Vitals', [['Temp',v.temp], ['HR',v.hr], ['O2',v.o2], ['BP',v.bp], ['Weight',v.weight], ['Height',height]]);
-    const tests = [];
-    for(const section of visit.layout?.sections || []){
-      if(section.tab !== 'visit') continue;
-      for(const f of section.fields || []){
-        if(f.type !== 'tests') continue;
-        for(const test of f.items || []){
-          const state = v[f.id]?.[test.id];
-          if(!state?.on) continue;
-          const result = test.kind === 'done' ? 'Performed' : entered(state.r) || 'Result not entered';
-          tests.push(test.n + ': ' + (result === 'running' ? 'Running' : result) +
-            (state.r === 'Positive' && entered(state.s) ? ' ' + entered(state.s) : '') +
-            (state.r === 'Positive' && entered(state.aware) ? ' (' + entered(state.aware) + ')' : ''));
-        }
-      }
-    }
-    block('Tests: ' + (tests.length ? tests.join('  |  ') : 'None recorded'));
-    field('Labs collected/sent',v.overnights);
-    field('Notes',v.notes);
-    y += 10;
+    rendered.push({image, content:enc.encode('q ' + W + ' 0 0 ' + H + ' 0 0 cm /Im0 Do Q\nBT 3 Tr\n' + layer + 'ET\n')});
   });
-  finishPage();
 
-  // A minimal PDF document with JPEG page streams. All cross-reference
+  // A minimal PDF document with a JPEG and invisible text on each page. All cross-reference
   // offsets and stream lengths are counted in bytes, not JavaScript characters.
-  const chunks = [], offsets = [0], enc = new TextEncoder();
+  const chunks = [], offsets = [0];
   let length = 0;
   const append = value => {
     const bytes = typeof value === 'string' ? enc.encode(value) : value;
@@ -769,20 +875,22 @@ function makeShiftSummaryPdf(visits){
     if(stream){ append('\nstream\n'); append(stream); append('\nendstream'); }
     append('\nendobj\n');
   };
-  append('%PDF-1.4\n'); append(new Uint8Array([37,226,227,207,211,10]));
+  append('%PDF-1.4\n'); append(new Uint8Array([37, 226, 227, 207, 211, 10]));
   object(1, '<< /Type /Catalog /Pages 2 0 R >>');
-  object(2, '<< /Type /Pages /Count ' + pages.length + ' /Kids [' + pages.map((_,i) => (3+i*3)+' 0 R').join(' ') + '] >>');
-  pages.forEach((image,i) => {
-    const id = 3+i*3, commands = enc.encode('q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q\n');
-    object(id, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /XObject << /Im0 '+(id+2)+' 0 R >> >> /Contents '+(id+1)+' 0 R >>');
-    object(id+1, '<< /Length '+commands.length+' >>', commands);
-    object(id+2, '<< /Type /XObject /Subtype /Image /Width '+(W*scale)+' /Height '+(H*scale)+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+image.length+' >>', image);
+  object(2, '<< /Type /Pages /Count ' + rendered.length + ' /Kids [' + rendered.map((_, i) => (5 + i * 3) + ' 0 R').join(' ') + '] >>');
+  object(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  object(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  rendered.forEach(({image, content}, i) => {
+    const id = 5 + i * 3;
+    object(id, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> /XObject << /Im0 ' + (id + 2) + ' 0 R >> >> /Contents ' + (id + 1) + ' 0 R >>');
+    object(id + 1, '<< /Length ' + content.length + ' >>', content);
+    object(id + 2, '<< /Type /XObject /Subtype /Image /Width ' + (W * scale) + ' /Height ' + (H * scale) + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + image.length + ' >>', image);
   });
   const xref = length;
-  append('xref\n0 '+offsets.length+'\n0000000000 65535 f \n');
-  for(let i=1;i<offsets.length;i++) append(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
-  append('trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n');
-  return {blob:new Blob(chunks,{type:'application/pdf'}), filename};
+  append('xref\n0 ' + offsets.length + '\n0000000000 65535 f \n');
+  for(let i = 1; i < offsets.length; i++) append(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  append('trailer\n<< /Size ' + offsets.length + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+  return {blob:new Blob(chunks, {type:'application/pdf'}), filename, pages:rendered.length};
 }
 
 // Each patient owns the original form in a separate closure. Only the layout,
@@ -2465,6 +2573,90 @@ function visitProgress(){
     pendingCopies:pendingOfficeSync.filter(p => p.meta !== M).map(p => ({name:String(p.values.name || '').trim(), dob:String(p.values.dob || '').trim(), officeId:p.meta.officeId}))
   };
 }
+// Everything entered for one visit, for the shift PDF. It reads the visit with its own form and the
+// Teams message's rules, so the answer to a question that no longer applies is never printed.
+// Entries the message cannot use, such as an impossible date, are printed as typed and marked.
+function visitRecord(visit){
+  const layout = visit?.layout && Array.isArray(visit.layout.sections) ? visit.layout : L;
+  const vals = visit?.vals && typeof visit.vals === 'object' && !Array.isArray(visit.vals) ? visit.vals : {};
+  const meta = visit?.meta && typeof visit.meta === 'object' && !Array.isArray(visit.meta) ? visit.meta : {};
+  const ctx = context(vals, layout);
+  const entered = value => typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  const oneLine = value => value.replace(/\s*\n+\s*/g, '; ');
+  const asTyped = value => value + ' (as typed; not valid)';
+  const visitFields = secsOf('visit', layout).flatMap(sec => sec.fields);
+  const find = id => visitFields.find(f => f.id === id);
+  const antibioticChoice = find('abx'), antibioticFields = [find('abx_name'), find('abx_when')];
+  const combineAntibiotics = antibioticChoice?.type === 'choice' && antibioticFields.every(f => f && ['text', 'textarea'].includes(f.type));
+  const heightInputs = [find('height_ft'), find('height_in')];
+  const combineHeight = heightInputs.every(f => f?.type === 'text');
+  const awareness = fieldById('aware', layout);
+  const dob = entered(vals.dob);
+  const record = {visitId:typeof meta.visitId === 'string' ? meta.visitId : null, name:entered(vals.name), dob, dobValid:!dob || validDob(dob),
+    correction:'', seenAt:Number(meta.seenAt) || null, sentAt:Number(meta.sentAt) || null, message:messageStatus(vals, meta, layout), sections:[]};
+  for(const sec of secsOf('visit', layout)){
+    const items = [];
+    const add = (label, value) => items.push({label:label === sec.title ? '' : label, value});
+    for(const f of sec.fields){
+      if(!whenOK(f.when, ctx) || f.type === 'note' || f.type === 'mirror' || f.id === 'name' || f.id === 'dob') continue;
+      const label = f.out || f.label;
+      if(f.id === 'correction'){ record.correction = oneLine(entered(vals.correction)); continue; }
+      if(combineHeight && f === heightInputs[1]) continue;
+      if(combineHeight && f === heightInputs[0]){
+        const feet = entered(vals.height_ft), inches = entered(vals.height_in), height = heightParts(vals);
+        if(feet || inches) add('Height', height ? height.feet + ' ft ' + height.inches + ' in' : asTyped([feet && feet + ' ft', inches && inches + ' in'].filter(Boolean).join(' ')));
+        continue;
+      }
+      if(combineAntibiotics && antibioticFields.includes(f)) continue;
+      if(combineAntibiotics && f === antibioticChoice && ctx.recentAntibiotics){
+        const details = antibioticFields.filter(detail => whenOK(detail.when, ctx)).map(detail => oneLine(entered(vals[detail.id]))).filter(Boolean);
+        add(label, details.join(', ') || entered(vals.abx));
+        continue;
+      }
+      if(['text', 'textarea', 'dob'].includes(f.type)){
+        let value = entered(vals[f.id]);
+        if(!value) continue;
+        if(f.type === 'dob' && !validDob(value, f.id !== 'dob')) value = asTyped(value);
+        else if(f.id === 'temp' || f.id === 'weight') value = (f.id === 'temp' ? ctx.tempMeasurement : ctx.weightMeasurement) || asTyped(value);
+        add(label, f.keepLines ? value : oneLine(value));
+      }else if(f.type === 'check'){
+        if(vals[f.id]) f.id === 'inspic' ? add('Insurance card photo', 'Taken') : add(f.label, 'Yes');
+      }else if(f.type === 'choice'){
+        if(f.underPositive) continue;
+        const value = vals[f.id];
+        if(typeof value !== 'string' || !value) continue;
+        let out = value;
+        if(f.detail && value === f.detail.on){
+          const detail = oneLine(entered(vals[f.detail.id]).replace(/^to\s+/i, ''));
+          if(detail) out += ', to ' + detail;
+        }
+        if(f.sub && value === f.sub.on && vals[f.sub.id]) out = (f.sub.out && Object.prototype.hasOwnProperty.call(f.sub.out, vals[f.sub.id]) && f.sub.out[vals[f.sub.id]]) || vals[f.sub.id];
+        add(label, out);
+      }else if(f.type === 'tests'){
+        const tests = vals[f.id] && typeof vals[f.id] === 'object' ? vals[f.id] : {};
+        for(const item of f.items || []){
+          const state = tests[item.id];
+          if(!state || !state.on) continue;
+          if(item.kind === 'done'){ add(item.n, 'Done'); continue; }
+          if(!state.r){ add(item.n, 'Result not marked'); continue; }
+          let value = state.r === 'running' ? 'Running, result not back yet' : state.r.toUpperCase();
+          if(state.r === 'Positive' && item.sub?.length) value += state.s ? ' (' + state.s + ')' : ' (type not marked)';
+          if(awareness?.underPositive && state.r === 'Positive' && canMarkTestAwareness(item, state) && awareness.opts.includes(state.aware)) value += ', patient ' + state.aware.toLowerCase();
+          add(item.n, value);
+        }
+      }
+    }
+    if(items.length) record.sections.push({title:sec.title, items});
+  }
+  const done = [];
+  for(const sec of secsOf('check', layout)) for(const f of sec.fields){
+    if(f.type === 'check' && vals[f.id] && whenOK(f.when, ctx)) done.push({label:'', value:f.label});
+  }
+  if(done.length) record.sections.push({title:'Checklist done', items:done});
+  const kept = (Array.isArray(visit?.preservedAnswers) ? visit.preservedAnswers : []).filter(answer => answer && typeof answer.label === 'string' && typeof answer.value === 'string' && answer.value.trim());
+  if(kept.length) record.sections.push({title:'Kept from an earlier form', items:kept.map(answer => ({label:answer.label, value:answer.value.trim()}))});
+  return record;
+}
 function setCollapsed(value){
   collapsed = value;
   root.classList.toggle('is-collapsed', collapsed);
@@ -3115,6 +3307,7 @@ return {
   snapshot:() => ({...copiedVisitSnapshot(V, M), id:root.id}),
   progress:visitProgress,
   snapshotMessageStatus:visit => messageStatus(visit.vals, visit.meta || {}, visit.layout),
+  visitRecord,
   officeId:() => M.officeId,
   showVisit:() => setTab('visit'),
   layoutImpact:(layout, migrations) => affectedAnswers(layout, migrations).map(a => a.label),
@@ -3205,25 +3398,104 @@ function createPatientPage(){
   let storedOfficeLayouts = null, storedOfficeLayoutIds = new Set();
   const clearDialog = document.querySelector('#clearShiftDialog');
   const clearError = document.querySelector('#clearShiftError');
-  const pdfButton = document.querySelector('#saveShiftPdfBtn');
-  const pdfDownload = document.querySelector('#downloadShiftPdf');
-  const pdfStatus = document.querySelector('#shiftPdfStatus');
   const confirmClear = document.querySelector('#confirmClearShift');
-  let pdfUrl = null, pdfBusy = false, pdfAttempt = 0;
-  function resetPdfExport(){
-    pdfAttempt++;
-    if(pdfUrl){ URL.revokeObjectURL(pdfUrl); pdfUrl = null; }
-    pdfDownload.hidden = true; pdfDownload.removeAttribute('href'); pdfDownload.removeAttribute('download');
-    pdfStatus.textContent = '';
-    pdfBusy = false; pdfButton.disabled = confirmClear.disabled = false;
+  const unsavedDialog = document.querySelector('#clearUnsavedDialog');
+  // The shift PDF is saved from the Clear shift review or from Patients Seen. Each place has its own
+  // button, backup link and status line. Only one PDF is prepared at a time.
+  const pdfPlaces = {
+    review:{button:document.querySelector('#saveShiftPdfBtn'), link:document.querySelector('#downloadShiftPdf'), status:document.querySelector('#shiftPdfStatus'), url:null, fingerprint:''},
+    seen:{button:document.querySelector('#seenSavePdf'), link:document.querySelector('#seenDownloadPdf'), status:document.querySelector('#seenPdfStatus'), url:null, fingerprint:''}
+  };
+  // Which contents of this shift the last saved PDF held, kept on the device so a reload still knows.
+  // It holds a fingerprint only, never patient information.
+  const pdfSavedKey = 'hvnb_current_shift_pdf';
+  let pdfBusy = false, pdfAttempt = 0, pdfPlace = null, pdfSavedHere = null;
+  function setPdfBusy(busy){
+    pdfBusy = busy;
+    for(const place of Object.values(pdfPlaces)) place.button.disabled = busy;
+    confirmClear.disabled = busy;
   }
-  function offerPdfDownload(pdf){
-    if(pdfUrl) URL.revokeObjectURL(pdfUrl);
-    pdfUrl = URL.createObjectURL(pdf.blob);
-    pdfDownload.href = pdfUrl;
-    pdfDownload.download = pdf.filename;
-    pdfDownload.hidden = false;
-    pdfStatus.textContent = 'Your PDF is ready. Open or download it, save it to Files, then clear the shift when ready.';
+  function hidePdfLink(place){
+    // A download that just started may still be reading the file, so it is released a minute later.
+    if(place.url){ const url = place.url; setTimeout(() => URL.revokeObjectURL(url), 60000); place.url = null; }
+    place.fingerprint = '';
+    place.link.hidden = true; place.link.removeAttribute('href'); place.link.removeAttribute('download');
+  }
+  // Clears the status and backup link of one place, or of both. A save still running there is dropped.
+  function resetPdfExport(name){
+    for(const key of name ? [name] : Object.keys(pdfPlaces)){ hidePdfLink(pdfPlaces[key]); pdfPlaces[key].status.textContent = ''; }
+    if(!name || pdfPlace === name){ pdfAttempt++; pdfPlace = null; setPdfBusy(false); }
+  }
+  function offerPdfDownload(place, pdf, fingerprint){
+    hidePdfLink(place);
+    place.url = URL.createObjectURL(pdf.blob);
+    place.fingerprint = fingerprint;
+    place.link.href = place.url;
+    place.link.download = pdf.filename;
+    place.link.hidden = false;
+    place.status.textContent = 'Your PDF is ready. Open or download it, save it to Files, then clear the shift when ready.';
+  }
+  // Every visit in Patients Seen as the PDF prints it, with the patient's Office follow-up.
+  function pdfRecords(){
+    if(!patients.length) return [];
+    const office = patients[0].getOffice().values;
+    return page.seenVisits().map(({visit}) => {
+      const record = patients[0].visitRecord(visit), id = visitIdentity(visit), officeId = visit.meta?.officeId;
+      const entry = office.find(o => (officeId && o.id === officeId) || (id && visitIdentity(o.visit) === id));
+      if(entry) record.office = entry.completed === true ? 'Completed' : 'Incomplete';
+      return record;
+    });
+  }
+  // A short fingerprint of everything a PDF prints (the public-domain cyrb53 string hash), so that a
+  // later change to any visit is noticed.
+  function pdfFingerprint(records){
+    const text = JSON.stringify(records);
+    let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+    for(let i = 0; i < text.length; i++){
+      const code = text.charCodeAt(i);
+      h1 = Math.imul(h1 ^ code, 2654435761); h2 = Math.imul(h2 ^ code, 1597334677);
+    }
+    h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+    h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+    return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36) + '.' + records.length + '.' + text.length;
+  }
+  function savedPdf(){
+    const usable = saved => object(saved) && typeof saved.fingerprint === 'string' && Number.isFinite(saved.at) && page.matchesShift(saved);
+    let stored = null;
+    try{ stored = parsedDraft(window.localStorage.getItem(pdfSavedKey)); }catch(e){}
+    return usable(stored) ? stored : usable(pdfSavedHere) ? pdfSavedHere : null;
+  }
+  function markPdfSaved(fingerprint){
+    pdfSavedHere = {shift:generation, fingerprint, at:Date.now()};
+    try{ window.localStorage.setItem(pdfSavedKey, JSON.stringify(pdfSavedHere)); }catch(e){}
+  }
+  // 'empty' with no visits, 'none' before any PDF of this shift is saved, 'saved' when the last PDF
+  // holds everything in the shift now, and 'changed' when a visit changed after it was saved.
+  function pdfSaveState(){
+    try{
+      const records = pdfRecords();
+      if(!records.length) return {state:'empty', count:0};
+      const saved = savedPdf();
+      return {state:!saved ? 'none' : saved.fingerprint === pdfFingerprint(records) ? 'saved' : 'changed', at:saved?.at, count:records.length};
+    }catch(e){ return {state:'none', count:0}; }
+  }
+  const savedTime = t => (dayOf(t) === dayOf(Date.now()) ? '' : new Date(t).toLocaleDateString([], {month:'short', day:'numeric'}) + ' ') + 'at ' + fmtTime(t);
+  function showSavedPdf(name){
+    const saved = pdfSaveState();
+    pdfPlaces[name].status.textContent = saved.state === 'saved' ? 'PDF saved ' + savedTime(saved.at) + '.'
+      : saved.state === 'changed' ? 'Patients changed after the PDF was saved ' + savedTime(saved.at) + '. Save a new PDF to include the changes.' : '';
+  }
+  // The PDF is made only from the shift this tab has saved, so it never misses another window's changes.
+  function canSavePdf(name){
+    if(name === 'review') return canClearShift();
+    if(!page.isCurrentShift()) return false;
+    const state = draftWriteState();
+    if(state === 'current') return true;
+    renderDraftWarning(state);
+    pdfPlaces[name].status.textContent = state === 'conflict'
+      ? 'Another window changed the saved shift. Reopen that shift before saving a PDF.'
+      : 'The saved shift could not be checked. Try again.';
+    return false;
   }
   const clearWarning = document.querySelector('#shiftClearWarning');
   const status = document.querySelector('#shiftStatus');
@@ -3395,37 +3667,57 @@ function createPatientPage(){
     },
     openShiftReview:() => {
       if(!page.isCurrentShift() || clearDialog.open) return;
-      resetPdfExport();
-      clearError.textContent = ''; canClearShift(); reviewSignature = ''; page.renderShiftReview(); clearDialog.showModal(); document.querySelector('#cancelClearShift').focus();
+      resetPdfExport('review');
+      clearError.textContent = ''; canClearShift(); reviewSignature = ''; page.renderShiftReview(); showSavedPdf('review');
+      clearDialog.showModal(); document.querySelector('#cancelClearShift').focus();
     },
-    exportShiftPdf:async () => {
-      if(pdfBusy || !clearDialog.open || !canClearShift()) return;
+    // `name` is the place the PDF was asked for: 'review' (the Clear shift review) or 'seen' (Patients Seen).
+    exportShiftPdf:async name => {
+      const place = pdfPlaces[name];
+      if(!place || pdfBusy || (name === 'review' && !clearDialog.open)) return;
       resetPdfExport();
-      const visits = page.seenVisits().map(entry => entry.visit);
-      if(!visits.length){ pdfStatus.textContent = 'There are no patient visits to save for this shift.'; return; }
+      if(!canSavePdf(name)) return;
       const attempt = pdfAttempt;
-      pdfBusy = true; pdfButton.disabled = confirmClear.disabled = true;
-      pdfStatus.textContent = 'Preparing patient summary…';
       try{
-        const pdf = makeShiftSummaryPdf(visits);
+        const records = pdfRecords();
+        if(!records.length){ place.status.textContent = 'There are no patient visits to save for this shift.'; return; }
+        pdfPlace = name; setPdfBusy(true);
+        place.status.textContent = 'Preparing the PDF…';
+        const fingerprint = pdfFingerprint(records), pdf = makeShiftSummaryPdf(records);
         const file = typeof File === 'function' ? new File([pdf.blob], pdf.filename, {type:'application/pdf'}) : null;
         let canShare = false;
         try{ canShare = !!(file && navigator.share && navigator.canShare?.({files:[file]})); }catch(_){}
-        if(canShare){
-          try{
-            await navigator.share({files:[file]});
-            if(attempt === pdfAttempt) pdfStatus.textContent = 'PDF shared. Confirm it is saved, then clear the shift when ready.';
-          }catch(error){
-            if(attempt !== pdfAttempt) return;
-            if(error?.name === 'AbortError') pdfStatus.textContent = 'Saving was canceled. Nothing was cleared.';
-            else offerPdfDownload(pdf);
-          }
-        }else offerPdfDownload(pdf);
+        if(!canShare){ offerPdfDownload(place, pdf, fingerprint); return; }
+        try{
+          await navigator.share({files:[file]});
+          if(attempt !== pdfAttempt) return;
+          markPdfSaved(fingerprint);
+          place.status.textContent = 'PDF saved at ' + fmtTime(Date.now()) + '.';
+        }catch(error){
+          if(attempt !== pdfAttempt) return;
+          if(error?.name === 'AbortError') place.status.textContent = 'Saving was canceled. Nothing was cleared.';
+          // Downloads can get stuck in a Home Screen app, so there the share sheet is tried again instead.
+          else if(document.documentElement?.hasAttribute('data-installed-app')) place.status.textContent = 'The share sheet didn’t open. Tap Save shift summary PDF again.';
+          else offerPdfDownload(place, pdf, fingerprint);
+        }
       }catch(error){
-        if(attempt === pdfAttempt) pdfStatus.textContent = 'The PDF could not be prepared. Your patient records are unchanged. Please retry.';
+        if(attempt === pdfAttempt) place.status.textContent = 'The PDF could not be prepared. Your patient records are unchanged. Please retry.';
       }finally{
-        if(attempt === pdfAttempt){ pdfBusy = false; pdfButton.disabled = confirmClear.disabled = false; }
+        if(attempt === pdfAttempt){ pdfPlace = null; setPdfBusy(false); }
       }
+    },
+    // Clearing a shift whose visits are not all in a saved PDF asks first.
+    requestClearShift:() => {
+      if(pdfBusy || !canClearShift()) return;
+      const saved = pdfSaveState();
+      if(saved.state === 'saved' || saved.state === 'empty'){ page.clearShift(); return; }
+      const removes = saved.count === 1 ? 'Clearing removes this patient for good.' : saved.count > 1 ? 'Clearing removes all ' + saved.count + ' patients for good.' : 'Clearing removes every patient for good.';
+      document.querySelector('#clearUnsavedTitle').textContent = saved.state === 'changed' ? 'Clear without saving a new PDF?' : 'Clear without saving a PDF?';
+      document.querySelector('#clearUnsavedText').textContent = saved.state === 'changed'
+        ? 'Patients changed after the PDF was saved ' + savedTime(saved.at) + ', so it is missing the latest changes. ' + removes
+        : 'You haven’t saved a PDF of this shift yet. ' + removes;
+      unsavedDialog.showModal();
+      document.querySelector('#unsavedGoBack').focus();
     },
     generation:() => generation,
     matchesShift:value => !!value && (value.shift === generation || (!value.shift && generation === 'initial')),
@@ -3481,6 +3773,7 @@ function createPatientPage(){
       if(!page.isCurrentShift()) return;
       page.saveDraft();
       page.setView('seen');
+      if(pdfPlace !== 'seen'){ resetPdfExport('seen'); showSavedPdf('seen'); }
       document.querySelector('#seenHeading').focus({preventScroll:true});
     },
     openSeenVisit:id => {
@@ -4028,6 +4321,10 @@ function createPatientPage(){
           }
         }catch(e){ cleared = false; }
       }
+      try{
+        const raw = window.localStorage.getItem(pdfSavedKey);
+        if(raw !== null && !page.matchesShift(parsedDraft(raw))) window.localStorage.removeItem(pdfSavedKey);
+      }catch(e){ cleared = false; }
       clearWarning.hidden = cleared;
       return cleared;
     },
@@ -4045,7 +4342,9 @@ function createPatientPage(){
       appDraftBaseline = null;
       document.querySelector('#patientSearch').value = '';
       document.querySelector('#seenSearch').value = '';
+      if(unsavedDialog.open) unsavedDialog.close();
       if(clearDialog.open) clearDialog.close();
+      resetPdfExport(); pdfSavedHere = null;
       const cleared = page.cleanupSavedData();
       appDraftSourceBase = draftBase(appDraftBaseline);
       page.addPatient(null, layout ? {layout} : {}, false);
@@ -4162,9 +4461,15 @@ function createPatientPage(){
   });
   document.querySelector('#clearShiftBtn').addEventListener('click', () => page.openShiftReview());
   document.querySelector('#cancelClearShift').addEventListener('click', () => clearDialog.close());
-  pdfButton.addEventListener('click', page.exportShiftPdf);
-  clearDialog.addEventListener('close', resetPdfExport);
-  document.querySelector('#confirmClearShift').addEventListener('click', page.clearShift);
+  pdfPlaces.review.button.addEventListener('click', () => page.exportShiftPdf('review'));
+  pdfPlaces.seen.button.addEventListener('click', () => page.exportShiftPdf('seen'));
+  // Opening or downloading the backup file counts as saving it.
+  for(const place of Object.values(pdfPlaces)) place.link.addEventListener('click', () => { if(place.fingerprint) markPdfSaved(place.fingerprint); });
+  clearDialog.addEventListener('close', () => { if(unsavedDialog.open) unsavedDialog.close(); resetPdfExport('review'); });
+  confirmClear.addEventListener('click', () => page.requestClearShift());
+  document.querySelector('#unsavedGoBack').addEventListener('click', () => unsavedDialog.close());
+  document.querySelector('#unsavedSavePdf').addEventListener('click', () => { unsavedDialog.close(); page.exportShiftPdf('review'); });
+  document.querySelector('#unsavedClear').addEventListener('click', () => { unsavedDialog.close(); page.clearShift(); });
   document.querySelector('#retryShiftClear').addEventListener('click', () => {
     if(page.isCurrentShift() && page.cleanupSavedData()) status.textContent = 'Saved information from the cleared shift was removed.';
   });

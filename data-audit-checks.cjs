@@ -4,7 +4,7 @@ const http = require('node:http');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, answerClearQuestion} = require('./qa/form-fixtures.cjs');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'));
 const tests = [];
 const test = (name, fn) => tests.push([name,fn]);
@@ -86,6 +86,7 @@ for(const installed of [false,true])for(const kind of ['session','device'])test(
 test('Retry after another tab clears the shift does not restore the unread older draft',async(c,url)=>{
  const p=await unreadDraftPage(c,url),q=await fresh(c,url);
  await q.locator('#clearShiftBtn').click();await q.locator('#confirmClearShift').click();
+ await answerClearQuestion(q);
  await p.evaluate(()=>window.dispatchEvent(new Event('focus')));
  assert.equal(await p.locator('.patient').count(),0);
  assert.deepEqual(await p.evaluate(()=>window.syntheticDraftBytes()),await p.evaluate(()=>window.originalDraftBytes));

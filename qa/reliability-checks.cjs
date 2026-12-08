@@ -17,7 +17,7 @@ function app(local,session,clock,installed=true){
  function element(id=''){
   const listeners=new Map();
   return {id,hidden:false,dataset:{},style:{},open:false,textContent:'',content:{firstElementChild:{cloneNode:()=>element()}},append(){},after(){},replaceChildren(){},querySelectorAll:()=>[],
-   addEventListener(type,fn){listeners.set(type,fn);},click(){listeners.get('click')?.();},setAttribute(){},focus(){},scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;}};
+   addEventListener(type,fn){listeners.set(type,fn);},click(){listeners.get('click')?.();},setAttribute(){},removeAttribute(){},focus(){},scrollIntoView(){},showModal(){this.open=true;},close(){this.open=false;}};
  }
  const doc={querySelector(sel){if(!elements.has(sel))elements.set(sel,element(sel));return elements.get(sel);},createElement:()=>element(),addEventListener(){}};
  const windowEvents=new Map();

@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({name, run});
 const appUrl = 'https://shift-age.invalid/';
@@ -93,6 +93,7 @@ test('A saved shift from an earlier day offers the review first; reviewing resto
   await noSheet(page, 'The offer was already made today');
   await page.locator('#clearShiftBtn').click();
   await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   assert.equal(await page.locator('#patients .patient').count(), 1);
   assert.equal(await field(page, 'f_name').inputValue(), '');
   assert.deepEqual(await office(page), []);
@@ -182,6 +183,7 @@ test('A blank form with earlier-day Patients Seen opens with the offer, and keep
   await review(page).waitFor({state:'visible'});
   assert.match(await page.locator('#shiftReviewSummary').innerText(), /^No uncopied messages/);
   await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   assert.deepEqual(await seenNames(page), []);
 });
 

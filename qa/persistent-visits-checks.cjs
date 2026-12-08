@@ -6,7 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
 
 const root = path.resolve(__dirname, '..');
 const draftKey = 'hvnb_current_app_draft';
@@ -351,6 +351,7 @@ test('Clear shift removes complete saved visits and persistent recovery from all
   await restore(second);
   await second.locator('#clearShiftBtn').click();
   await second.locator('#confirmClearShift').click();
+  await answerClearQuestion(second);
   await page.waitForFunction(() => document.querySelector('[data-local-id="f_name"]').value === '');
   assert.equal(await saved(second), null);
   assert.deepEqual(await office(second), []);

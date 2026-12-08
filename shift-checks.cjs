@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion} = require('./qa/form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
 const patients = page => page.locator('#patients .patient');
@@ -53,6 +53,7 @@ async function startClear(page) {
 async function clearShift(page) {
   const dialog = await startClear(page);
   await dialog.getByRole('button', { name: 'Clear everything', exact: true }).click();
+  await answerClearQuestion(page);
 }
 
 async function assertBlank(page) {
@@ -96,7 +97,7 @@ test('PDF export includes archived and live visits; canceling the save never cle
     window.pdfDraws = []; window.pdfShares = [];
     const draw = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function(text, ...args){
-      if(this.canvas.width === 1224) window.pdfDraws.push(text);
+      if(this.canvas.width === 1836) window.pdfDraws.push(text);
       return draw.call(this,text,...args);
     };
     Object.defineProperty(navigator,'canShare',{configurable:true,value:args => args.files[0].type === 'application/pdf'});
@@ -111,7 +112,7 @@ test('PDF export includes archived and live visits; canceling the save never cle
   assert.equal(await local(patient(page,1),'f_name').inputValue(),'SYNTHETIC THIRD');
   await page.evaluate(() => { window.pdfDraws = []; });
   await page.locator('#saveShiftPdfBtn').click();
-  await page.getByText('PDF shared. Confirm it is saved, then clear the shift when ready.').waitFor();
+  await page.locator('#shiftPdfStatus', {hasText:/^PDF saved at /}).waitFor();
   const exported = await page.evaluate(async () => {
     const file = pdfShares[1], bytes = new Uint8Array(await file.arrayBuffer()), content = new TextDecoder('windows-1252').decode(bytes);
     const startxref = Number(content.match(/startxref\n(\d+)\n%%EOF/)?.[1]);
@@ -126,8 +127,9 @@ test('PDF export includes archived and live visits; canceling the save never cle
   assert.equal(exported.header,'%PDF-1.4');
   assert.equal(exported.xref,true);
   assert.ok(exported.pages >= 2,'Long summaries paginate');
-  for(const text of ['SYNTHETIC ARCHIVED','SYNTHETIC LIVE','SYNTHETIC THIRD','Rapid flu: Running','Café 你好','Strep throat PCR']){
-    assert.ok(exported.draws.some(line=>line.includes(text)),'Summary includes '+text);
+  const drawn = exported.draws.join(' ').replace(/\s+/g,' ');
+  for(const text of ['SYNTHETIC ARCHIVED','SYNTHETIC LIVE','SYNTHETIC THIRD','Rapid flu: Running, result not back yet','Café 你好','Strep throat PCR']){
+    assert.ok(drawn.includes(text),'Summary includes '+text);
   }
   await page.locator('#cancelClearShift').click();
   await page.locator('#view-seen').click();

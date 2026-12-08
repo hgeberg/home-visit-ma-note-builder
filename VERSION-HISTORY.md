@@ -1,5 +1,19 @@
 # Home Visit MA Note Builder versions
 
+## v9.5.0: Complete shift PDF, a Patients Seen save button, and a question before clearing an unsaved shift (December 8, 2026)
+
+The shift summary PDF now lists every answer entered for each visit. It reads each visit with its own form and the Teams message's rules, so an answer that no longer applies is never printed: an antibiotic name stays out after Recent antibiotics is changed back to No, and the same holds for exposure details, nursing/pregnant details and Checklist ticks. Newly included are the Correction, exposure, nursing/pregnant, why a vital was not taken, pharmacy, pill or liquid, flu treatment preference, Tamiflu form, blood work reason, policy holder DOB, the insurance card photo, Checklist ticks, the Office follow-up state and answers kept from an earlier form. Weight prints in lb and height in feet and inches. A DOB or measurement the message cannot use is printed as typed and marked.
+
+Pages after the first repeat the patient's name and DOB while a visit continues, and every page is numbered Page X of N. Blank lines in notes are kept. Each page carries an invisible text layer over its picture, so the PDF can be searched and copied from; characters outside the standard PDF fonts, such as Chinese or emoji, appear only in the picture. Pages are drawn at 216 dpi instead of 144.
+
+The title, date line and file name come from the days the visits were seen, never the day the PDF is saved. Visits from one day give Daily patient summary, the full date and `Patient-summary-YYYY-MM-DD.pdf`. Visits from more than one day give a date range and `Patient-summary-YYYY-MM-DD-to-YYYY-MM-DD.pdf`, and each visit time includes its day.
+
+Patients Seen has its own Save shift summary PDF button, away from Clear everything. When the shift has visits that are not in a saved PDF, Clear everything first asks Clear without saving a PDF?, with Save PDF first, Go back (focused) and Clear without saving. A PDF counts as saved when the share sheet finishes or when its backup Open / download link is used; a canceled share does not count. Changing any visit, message or Office state after saving asks again and says the PDF is missing the latest changes. The device keeps only a fingerprint of the last saved contents, under `hvnb_current_shift_pdf`, so the answer stays right after the app reopens, and clearing the shift removes it. In the Home Screen app, a share sheet that fails to open asks to try again instead of offering a download link, because downloads there can get stuck (WebKit bug 290847).
+
+Regression checks gain a `deploy` job that publishes the site from `main` only after every other job passes. It takes effect once Settings > Pages > Source is GitHub Actions; until then GitHub keeps publishing straight from the branch and the run shows a warning. Runs on `main` are no longer canceled by a newer push.
+
+Validation adds `qa/shift-pdf-checks.cjs` with 7 browser checks that read the shared file, and 2 source checks for visit records and the clear question. Existing checks that clear a shift answer the new question. The real iPad share sheet, Save to Files and printing remain outside automated coverage.
+
 ## v9.4.2 — Shift PDF export fix (December 1, 2026)
 
 The Clear shift screen can now reach the PDF generator and its time formatter. Previously, saving a shift with patient visits stopped at “The PDF could not be prepared” before it could offer the file.

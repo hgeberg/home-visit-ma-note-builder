@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run, installed = false) => tests.push({name, run, installed});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
@@ -183,6 +183,7 @@ test('Clear shift removes active and archived visits from this section and both 
   await seed(page, 'SYNTHETIC OLD HISTORY');await clear(page);await seed(page, 'SYNTHETIC CURRENT HISTORY');await showSeen(page);
   assert.equal(await history(page).count(), 2);
   await page.locator('#clearShiftBtn').click();await page.locator('#confirmClearShift').click();
+  await answerClearQuestion(page);
   await showSeen(page);assert.equal(await history(page).count(), 0);
   assert.equal(await draft(page), null);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('hvnb_current_draft')), null);
