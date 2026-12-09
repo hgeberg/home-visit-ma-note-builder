@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, restoreShift, askBeforeRestoring} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run, installed = false) => tests.push({name, run, installed});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
@@ -15,7 +15,7 @@ const entry = (page, name) => history(page).filter({hasText:name});
 const draft = page => page.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_app_draft') || 'null'));
 const office = page => page.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_office') || '[]'));
 const showSeen = page => page.locator('#view-seen').click();
-const restore = page => page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
+const restore = page => restoreShift(page);
 const linked = (page, name) => page.locator('#patients .patient').filter({has:page.locator('[data-local-id="patientTitle"]').filter({hasText:name})});
 async function seed(page, name, n = 0) {
   await field(page, 'f_name', n).fill(name);
@@ -125,7 +125,7 @@ for (const installed of [false, true]) {
 test('Start fresh archives all current houses without copying and repeated reopening keeps one entry per visit', async (page, context, url) => {
   await seed(page, 'SYNTHETIC FIRST HOUSE');await pressNewHouse(page);await seed(page, 'SYNTHETIC SECOND HOUSE', 1);
   await checkpoint(page);await page.close();
-  const next = await context.newPage();await next.goto(url);await next.getByRole('button', {name:'Start fresh', exact:true}).click();
+  const next = await context.newPage();await askBeforeRestoring(next);await next.goto(url);await next.getByRole('button', {name:'Start fresh', exact:true}).click();
   await showSeen(next);assert.equal(await history(next).count(), 2);
   await entry(next, 'SYNTHETIC FIRST HOUSE').getByRole('button').click();await showSeen(next);assert.equal(await history(next).count(), 2);
   await entry(next, 'SYNTHETIC FIRST HOUSE').getByRole('button').click();

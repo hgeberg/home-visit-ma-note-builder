@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning,restoreShift} = require('./qa/form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({name, run});
 const local = (page, id, i = 0) => page.locator('.patient').nth(i).locator(`[data-local-id="${id}"]`);
@@ -39,7 +39,7 @@ test('forty independent patients survive edits, middle insertion and full draft 
   const before = await page.locator('[data-local-id="output"]').evaluateAll(nodes => nodes.map(n => n.value));
   await page.waitForFunction(() => JSON.parse(sessionStorage.getItem('hvnb_current_draft') || '{}').patients?.length === 41);
   await page.reload();
-  await page.getByRole('button', {name:'Restore all 41 patients', exact:true}).click();
+  await restoreShift(page, {timeout:30000});
   assert.deepEqual(await page.locator('[data-local-id="output"]').evaluateAll(nodes => nodes.map(n => n.value)), before);
   console.log(`  Forty forms populated in ${metrics.elapsedMs} ms; 41 restored with exact separate outputs.`);
 });

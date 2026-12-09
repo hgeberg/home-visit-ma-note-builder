@@ -11,7 +11,7 @@ function section(start,end){const a=html.indexOf(start),b=html.indexOf(end,a);as
 function check(name,run){return Promise.resolve().then(run).then(detail=>{results.push({name,status:'PASS',detail});console.log('PASS '+name+(detail===undefined?'':' '+JSON.stringify(detail)));}).catch(e=>{results.push({name,status:'FAIL',error:e.stack});console.error('FAIL '+name+' '+e.stack);process.exitCode=1;});}
 class MemoryStorage{constructor(){this.m=new Map();}getItem(k){return this.m.has(k)?this.m.get(k):null;}setItem(k,v){this.m.set(k,String(v));}removeItem(k){this.m.delete(k);}}
 const cloned=x=>JSON.parse(JSON.stringify(x));
-const createPageSource=section('function createPatientPage(){','\nlet initialized = false;');
+const createPageSource=section('function fmtTime(t){','\n')+'\n'+section('function createPatientPage(){','\nlet initialized = false;');
 function app(local,session,clock,installed=true){
  const elements=new Map();
  function element(id=''){
@@ -25,7 +25,7 @@ function app(local,session,clock,installed=true){
  env.mountPatient=(root,seed,page)=>{
    env.page=page;const vals=cloned(seed.vals||{}),layout=cloned(seed.layout||{v:4,sections:[]});
    let office={values:[],writable:true,baseline:[],readFailed:false};
-   const p={root,vals,serialize:()=>({vals:cloned(vals),meta:seed.meta||{},preservedAnswers:[]}),getOffice:()=>office,hasPendingOffice:()=>false,hasContent:()=>Object.values(vals).some(Boolean),name:()=>vals.name||'',visitId:()=>seed.meta?.visitId || (seed.meta?.officeId ? 'visit-office-' + seed.meta.officeId : 'visit-form-' + root.id),officeId:()=>seed.meta?.officeId || null,title(){},renderSaveState(){},getLayout:()=>layout,acceptsLayout:value=>!!value&&Array.isArray(value.sections),offerRestore:(d,alternative)=>{env.offered=cloned(d);env.alternative=alternative ? cloned(alternative) : null;},destroy(){},collapse(){},resize(){},focus(){},applyOffice:(values,writable,baseline,readFailed)=>{office={values,writable,baseline,readFailed};},keepPendingOffice(){},renderOffice(){},flushLayout(){},renderCopyButton(){},focusName(){}};
+   const p={root,vals,serialize:()=>({vals:cloned(vals),meta:seed.meta||{},preservedAnswers:[]}),getOffice:()=>office,hasPendingOffice:()=>false,hasContent:()=>Object.values(vals).some(Boolean),name:()=>vals.name||'',visitId:()=>seed.meta?.visitId || (seed.meta?.officeId ? 'visit-office-' + seed.meta.officeId : 'visit-form-' + root.id),officeId:()=>seed.meta?.officeId || null,title(){},renderSaveState(){},getLayout:()=>layout,acceptsLayout:value=>!!value&&Array.isArray(value.sections),offerRestore:(d,alternative)=>{env.offered=cloned(d);env.alternative=alternative ? cloned(alternative) : null;},destroy(){},collapse(){},resize(){},focus(){},applyOffice:(values,writable,baseline,readFailed)=>{office={values,writable,baseline,readFailed};},keepPendingOffice(){},renderOffice(){},flushLayout(){},renderCopyButton(){},focusName(){},progress:()=>({messageStatus:'not-copied',pendingCurrentOffice:false}),snapshotMessageStatus:()=>'not-copied',visitSummary:()=>({age:'',positives:[],labs:''}),houseFacts:()=>({name:'',pharmacy:'',polholder:'',positives:[]}),renderHouseOffer(){}};
    p.progress=()=>({dob:vals.dob||'',messageStatus:vals.name||vals.notes?'not-copied':'blank',pendingCurrentOffice:false,officePending:false,officeSaved:false,pendingCopies:[]});
    env.lastPatient=p;return p;
  };

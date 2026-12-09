@@ -6,14 +6,14 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, pressNewHouse, pressClearShift, showVisit} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, pressNewHouse, pressClearShift, showVisit, restoreShift} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run, installed = false) => tests.push({name, run, installed});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
 const field = (page, id, n = 0) => patient(page, n).locator('[data-local-id="' + id + '"]');
 const choose = (page, id, value, n = 0) => patient(page, n).locator('[data-choice="' + id + '"][data-v="' + value + '"]').first().click();
 const test_ = (page, item, n = 0) => patient(page, n).locator('[data-item="' + item + '"]');
-const restore = page => page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
+const restore = page => restoreShift(page);
 const question = page => page.locator('#clearUnsavedDialog');
 const savedNote = page => page.evaluate(() => localStorage.getItem('hvnb_current_shift_pdf'));
 

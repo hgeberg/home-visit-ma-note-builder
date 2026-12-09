@@ -4,7 +4,7 @@ const http = require('node:http');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, answerClearQuestion, pressClearShift} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, answerClearQuestion, pressClearShift, restoreShift} = require('./qa/form-fixtures.cjs');
 const html = fs.readFileSync(path.join(__dirname, 'index.html'));
 const tests = [];
 const test = (name, fn) => tests.push([name,fn]);
@@ -144,7 +144,7 @@ test('Draft restoration preserves custom fields despite another tab changing lay
  const original=defaultLayout(),custom=JSON.parse(JSON.stringify(original));custom.sections[0].fields.push({id:'audit_extra',type:'text',label:'Audit extra',out:'Audit extra'});
  const p=await fresh(c,url);await installSavedLayout(p,custom);await seed(p);await fill(p,'audit_extra','SYNTHETIC IMPORTANT DRAFT VALUE');await p.waitForTimeout(400);
  const q=await fresh(c,url);await q.evaluate(layout=>localStorage.setItem('hvnb_current_layout',JSON.stringify(layout)),original);
- await p.reload();await p.getByRole('button',{name:'Restore this visit',exact:true}).click();
+ await p.reload();await restoreShift(p);
  assert.equal(await field(p,'audit_extra').inputValue(),'SYNTHETIC IMPORTANT DRAFT VALUE');assert((await button(p,'output').inputValue()).includes('SYNTHETIC IMPORTANT DRAFT VALUE'));
  assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.getItem('hvnb_current_layout'))),original);
  const draft=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('hvnb_current_draft')));assert.equal(draft.layout.sections[0].fields.at(-1).id,'audit_extra');assert.equal(draft.patients[0].layout,undefined);

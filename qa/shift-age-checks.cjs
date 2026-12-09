@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressClearShift, showVisit} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressClearShift, showVisit, restoreShift, askBeforeRestoring} = require('./form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({name, run});
 const appUrl = 'https://shift-age.invalid/';
@@ -126,14 +126,15 @@ test('Restore and Start fresh still work on an earlier-day shift', async page =>
   assert.deepEqual(await seenNames(page), ['SYNTHETIC KEPT MONDAY']);
 });
 
-test('A shift that runs past midnight or was saved earlier the same day keeps the usual Restore prompt', async page => {
+test('A shift that runs past midnight or was saved earlier the same day restores by itself', async page => {
   await open(page, at('2026-11-23T23:30:00'));
   await seed(page, 'SYNTHETIC PAST MIDNIGHT');
   await leave(page);
   await reopen(page, at('2026-11-24T00:40:00'));
-  assert.match(await sheets(page).innerText(), /Saved patient on this device/);
-  assert.deepEqual(await sheetButtons(page), ['Restore this visit', 'Start fresh']);
-  await sheetButton(page, 'Restore this visit').click();
+  await restoreShift(page);
+  await noSheet(page, 'Less than four hours since the last save, so the shift comes back without a question');
+  assert.match(await page.locator('#shiftStatus').innerText(), /^Restored your shift as saved at 11:30\sPM\.$/);
+  assert.equal(await field(page, 'f_name').inputValue(), 'SYNTHETIC PAST MIDNIGHT');
   const saved = (await savedShift(page)).t;
   await setTime(page, saved + 4 * HOUR - MINUTE);
   await comeBack(page);
@@ -147,7 +148,9 @@ test('A shift that runs past midnight or was saved earlier the same day keeps th
   await field(page, 'f_symptoms').fill('SYNTHETIC early morning');
   await leave(page);
   await reopen(page, at('2026-11-24T23:50:00'));
-  assert.deepEqual(await sheetButtons(page), ['Restore this visit', 'Start fresh']);
+  await restoreShift(page);
+  await noSheet(page, 'Saved earlier the same day');
+  assert.equal(await field(page, 'f_symptoms').inputValue(), 'SYNTHETIC early morning');
 });
 
 test('A blank form with earlier-day Patients Seen opens with the offer, and keeping the shift does not ask again that day', async page => {
@@ -235,6 +238,8 @@ test('No offer for an empty app, while a Restore choice is waiting, or for a shi
   await setTime(page, monday9pm);
   await seed(page, 'SYNTHETIC WAITING');
   await leave(page);
+  // A browser that cannot reach its other windows still asks before restoring, so the question waits.
+  await askBeforeRestoring(page);
   await reopen(page, monday9pm + 5 * MINUTE);
   assert.match(await sheets(page).innerText(), /Saved patient on this device/);
   await setTime(page, tuesday8am);

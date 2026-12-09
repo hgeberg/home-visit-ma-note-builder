@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressClearShift} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressClearShift, restoreShift} = require('./form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({name, run});
 const appUrl = 'https://office-layouts.invalid/';
@@ -17,7 +17,7 @@ const stored = (page, key) => page.evaluate(key => JSON.parse(localStorage.getIt
 const office = async page => await stored(page, officeKey) || [];
 const sheets = page => page.locator('#dialogHosts dialog[open]');
 const card = (page, name) => page.locator('#officeContent .office-patient').filter({hasText:name});
-const restore = page => page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
+const restore = page => restoreShift(page);
 const leave = page => page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
 
 async function open(context, officeOnly = false){

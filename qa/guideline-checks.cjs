@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
+const {restoreShift} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run) => tests.push({name, run});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
@@ -13,7 +14,7 @@ const choice = (page, id, value, n = 0) => patient(page, n).locator('[data-choic
 const output = (page, n = 0) => field(page, 'output', n).inputValue();
 const dialog = page => page.locator('dialog[open]');
 const testRow = (page, id, n = 0) => patient(page, n).locator('.testrow[data-item="' + id + '"]');
-const restore = page => page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
+const restore = page => restoreShift(page);
 const vitalReview = (page, id) => dialog(page).locator('[data-vital-review="' + id + '"]');
 const vitalOption = (page, id, name) => vitalReview(page, id).getByRole('radio', {name, exact:true});
 const vitalExplanation = (page, id) => vitalReview(page, id).locator('input[aria-label$=" explanation"]');
@@ -131,7 +132,7 @@ test('Popup measurements update the visit and copied message and survive reopeni
   for(const [id, value] of [['temp','98.6'], ['weight','145.5'], ['height_ft','5'], ['height_in','10.1']]) assert.equal(await field(page, 'f_' + id).inputValue(), value);
   const saved = await checkpoint(page);
   assert.equal(saved.patients[0].vals.height_ft, '5');assert.equal(saved.patients[0].vals.height_in, '10.1');
-  await page.reload();await page.getByRole('button', {name:'Restore this visit', exact:true}).click();
+  await page.reload();await restoreShift(page);
   assert.equal(await field(page, 'f_temp').inputValue(), '98.6');assert.equal(await field(page, 'f_weight').inputValue(), '145.5');
   assert.equal(await field(page, 'f_height_in').inputValue(), '10.1');
   assert.equal(await copy(page), copied);

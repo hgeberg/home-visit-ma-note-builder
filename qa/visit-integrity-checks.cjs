@@ -112,6 +112,7 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
         progress:visitProgress,
         snapshotMessageStatus:visit => messageStatus(visit.vals, visit.meta || {}, visit.layout),
         visitRecord:visit => visitRecord(visit),
+        visitSummary:visit => visitSummary(visit),
         output:() => buildOutput(V).text,
         setValues:value => { V = clone(value); },
         setMeta:value => { M = restoreMeta(value); },
@@ -122,7 +123,7 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
         officeIncomplete:() => office.filter(entry => entry.completed !== true).map(entry => ({id:entry.id, name:entry.name})),
         hasPendingOffice:() => false,
         keepPendingOffice(){ return () => {}; }, renderOffice(){}, renderSaveState(){}, title(){}, collapse(){}, resize(){},
-        renderCopyButton(){}, focusName(){},
+        renderCopyButton(){}, focusName(){}, renderHouseOffer(){},
         showVisit(){ this.visitShown = true; },
         focus(){ this.focused = true; },
         destroy(){ this.destroyed = true; },
@@ -133,7 +134,7 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
     return patientEnvironment.api;
   };
   vm.createContext(environment);
-  vm.runInContext(section('function createPatientPage(){', '\nlet initialized = false;') + '\ncreatePatientPage();', environment);
+  vm.runInContext(section('function fmtTime(t){', '\n') + '\n' + section('function createPatientPage(){', '\nlet initialized = false;') + '\ncreatePatientPage();', environment);
   return {
     page:environment.page, document, local, session,
     get exportedRecords(){ return environment.exportedRecords; },
@@ -353,7 +354,10 @@ check('Copied rapid tests that are still running stay visible in the shift revie
   assert.deepEqual(Array.from(reviewItem().reasons), ['Rapid flu running']);
   a.page.showSeen();
   const card = a.document.querySelector('#seenList').children[0];
-  assert(card.children.some(child => child.textContent === 'Rapid flu running'));
+  // The row's tags sit a level or two down, so read every text in the card.
+  const texts = node => [node.textContent, ...(node.children || []).flatMap(texts)];
+  assert(texts(card).includes('Rapid flu running'));
+  assert(texts(card).includes('Copied'));
 });
 
 check('Archived review distinguishes changed messages, copied visits, and checklist-only visits', () => {
