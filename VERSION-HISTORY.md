@@ -2,7 +2,7 @@
 
 ## v9.7.1: Five more antibiotic shortcuts, with other common names (December 9, 2026)
 
-Which antibiotic? gains Augmentin, Cefdinir, Doxycycline, Bactrim and Clindamycin after Amoxicillin, Penicillin V, Cephalexin and Zpack. When an antibiotic has another name families often use, its button shows that name in small letters under its own: Pen VK, Keflex, Azithromycin, Amox-clav, Omnicef, SMX-TMP and Cleocin. The note gets the button's own name, and VoiceOver reads both, as in Cephalexin (Keflex). Forms saved on the device gain the five new buttons after their own and the other names under matching buttons. A button removed or renamed on the device before the update stays that way, and the form records the update so later changes are kept.
+Which antibiotic? gains Augmentin, Cefdinir, Doxycycline, Bactrim and Clindamycin after Amoxicillin, Penicillin V, Cephalexin and Zpack. When families often call an antibiotic by other names, its button shows them in small letters under its own name: Amoxil, Keflex, Azithromycin and Zithromax (under Zpack), Amoxicillin-clavulanate (under Augmentin), Omnicef, Doxy, Septra and Sulfa (under Bactrim), and Cleocin. Penicillin V has none. The note gets the button's own name, and VoiceOver reads both, as in Cephalexin (Keflex). Forms saved on the device gain the five new buttons after their own and the other names under matching buttons. A button removed or renamed on the device before the update stays that way, and the form records the update so later changes are kept.
 
 Validation: `antibiotic-checks.cjs` checks the nine buttons in order, their other names and spoken labels, and a saved form before and after the update.
 

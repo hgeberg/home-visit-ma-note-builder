@@ -1308,11 +1308,11 @@ function utiChecklistFields(){
 }
 
 // The first four are the original shortcuts; the rest are common outpatient antibiotics added in v9.7.1.
-// `aka` is another name families often use. It shows in small letters under the button; the note
-// always gets the button's own name.
+// `aka` lists other names families say, not clinical abbreviations. It shows in small letters under
+// the button; the note always gets the button's own name.
 const ANTIBIOTIC_PRESETS = [
-  {v:'Amoxicillin'}, {v:'Penicillin V', aka:'Pen VK'}, {v:'Cephalexin', aka:'Keflex'}, {v:'Zpack', aka:'Azithromycin'},
-  {v:'Augmentin', aka:'Amox-clav'}, {v:'Cefdinir', aka:'Omnicef'}, {v:'Doxycycline'}, {v:'Bactrim', aka:'SMX-TMP'}, {v:'Clindamycin', aka:'Cleocin'}
+  {v:'Amoxicillin', aka:'Amoxil'}, {v:'Penicillin V'}, {v:'Cephalexin', aka:'Keflex'}, {v:'Zpack', aka:'Azithromycin, Zithromax'},
+  {v:'Augmentin', aka:'Amoxicillin-clavulanate'}, {v:'Cefdinir', aka:'Omnicef'}, {v:'Doxycycline', aka:'Doxy'}, {v:'Bactrim', aka:'Septra, Sulfa'}, {v:'Clindamycin', aka:'Cleocin'}
 ];
 function recentAntibioticFields(){
   return [

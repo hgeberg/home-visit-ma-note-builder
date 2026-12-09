@@ -11,7 +11,7 @@ const restore=p=>restoreShift(p);
 async function flush(p){await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));return p.evaluate(()=>JSON.parse(sessionStorage.getItem('hvnb_current_draft')));}
 async function seed(p,n=0){await field(p,'f_name',n).fill('SYNTHETIC ANTIBIOTIC '+n);await field(p,'f_dob',n).fill('01/01/2000');await field(p,'f_inspic',n).check();}
 
-const ANTIBIOTICS=[['Amoxicillin',''],['Penicillin V','Pen VK'],['Cephalexin','Keflex'],['Zpack','Azithromycin'],['Augmentin','Amox-clav'],['Cefdinir','Omnicef'],['Doxycycline',''],['Bactrim','SMX-TMP'],['Clindamycin','Cleocin']];
+const ANTIBIOTICS=[['Amoxicillin','Amoxil'],['Penicillin V',''],['Cephalexin','Keflex'],['Zpack','Azithromycin, Zithromax'],['Augmentin','Amoxicillin-clavulanate'],['Cefdinir','Omnicef'],['Doxycycline','Doxy'],['Bactrim','Septra, Sulfa'],['Clindamycin','Cleocin']];
 const shortcut=(p,name,n=0)=>patient(p,n).locator('[data-field="abx_name"] .chip[data-v="'+name+'"]');
 const shortcuts=(p,n=0)=>patient(p,n).locator('[data-field="abx_name"] .chip').evaluateAll(chips=>chips.map(c=>[c.dataset.v,c.querySelector('.chip-aka')?.textContent||'',c.getAttribute('aria-label')||c.textContent]));
 const expected=list=>list.map(([name,aka])=>[name,aka,aka?name+' ('+aka+')':name]);
@@ -105,7 +105,7 @@ test('A form saved before v9.7.1 gains the five new antibiotics and the other na
  delete layout.antibioticPresetsVersion;
  name.chips=[{v:'Amoxicillin',m:'fill'},{v:'Zpack',m:'fill'},{v:'SYNTHETIC CUSTOM',m:'fill'},{v:'cephalexin',m:'fill',aka:'Own note'},{v:'augmentin',m:'fill'}];
  await installSavedLayout(p,layout);await seed(p);await choice(p,'Yes').click();
- assert.deepEqual(await shortcuts(p),expected([['Amoxicillin',''],['Zpack','Azithromycin'],['SYNTHETIC CUSTOM',''],['cephalexin','Own note'],['augmentin','Amox-clav'],['Cefdinir','Omnicef'],['Doxycycline',''],['Bactrim','SMX-TMP'],['Clindamycin','Cleocin']]),
+ assert.deepEqual(await shortcuts(p),expected([['Amoxicillin','Amoxil'],['Zpack','Azithromycin, Zithromax'],['SYNTHETIC CUSTOM',''],['cephalexin','Own note'],['augmentin','Amoxicillin-clavulanate'],['Cefdinir','Omnicef'],['Doxycycline','Doxy'],['Bactrim','Septra, Sulfa'],['Clindamycin','Cleocin']]),
   'New antibiotics follow the saved ones; a removed Penicillin V stays removed and an edited other name stays');
  await shortcut(p,'Cefdinir').click();assert.equal(await field(p,'f_abx_name').inputValue(),'Cefdinir');
  assert.match(await output(p),/Recent antibiotics: Cefdinir/);
