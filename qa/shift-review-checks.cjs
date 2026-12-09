@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, showVisit} = require('./form-fixtures.cjs');
 
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run) => tests.push({name, run});
@@ -36,13 +36,13 @@ async function changeCopied(page, value, n = 0) {
   await page.getByRole('button', {name:'Same patient, keep editing', exact:true}).click();
 }
 async function review(page) {
-  await page.locator('#clearShiftBtn').click();
+  await pressClearShift(page);
   await page.locator('#clearShiftDialog').waitFor({state:'visible'});
 }
 
 test('Patient search matches names and DOB with punctuation, retains focus and reports no matches', async page => {
   await seed(page, "SYNTHETIC O'NEIL", 0, '01022001');
-  await page.locator('#newHouseBtn').click();
+  await pressNewHouse(page);
   await seed(page, 'SYNTHETIC BETA', 1, '03042002');
   await history(page);
   await page.locator('#patientSearch').fill("o'neil");
@@ -96,11 +96,11 @@ test('Opening a review item switches houses, expands the target and selects Visi
   await local(page, 'tab-check').click();
   await local(page, 'f_k_pa').check();
   await local(page, 'collapseBtn').click();
-  await page.locator('#newHouseBtn').click(); await seed(page, 'SYNTHETIC LATER HOUSE', 1);
+  await pressNewHouse(page); await seed(page, 'SYNTHETIC LATER HOUSE', 1);
   await review(page);
   await reviewEntry(page, 'SYNTHETIC EARLIER HOUSE').click();
   assert.equal(await page.locator('#clearShiftDialog').isVisible(), false);
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 1');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
   assert.equal(await local(page, 'panel-visit').isVisible(), true);
   assert.equal(await local(page, 'collapseBtn').getAttribute('aria-expanded'), 'true');
   assert.equal(await local(page, 'f_k_pa').isChecked(), true);
@@ -136,6 +136,7 @@ test('Pending Office saves are visible in search and review and disappear after 
   await review(page);
   assert.match(await reviewEntry(page, 'SYNTHETIC PENDING OFFICE').innerText(), /Office save pending/i);
   await page.locator('#cancelClearShift').click();
+  await showVisit(page);
   await page.evaluate(() => { Storage.prototype.setItem = window.__originalSetItem; });
   await page.locator('#retryOfficeSave').click();
   await page.locator('#officeSaveWarning').waitFor({state:'hidden'});
@@ -228,6 +229,8 @@ test('Incomplete Office patients are listed before clearing, open the Incomplete
   assert.doesNotMatch(text, /SYNTHETIC LABS ALPHA/);
   assert.match(text, /Clearing the shift removes this Office entry/);
   await page.locator('#cancelClearShift').click();
+  // Cancel leaves Patients Seen open, where Clear shift sits (v9.6.0).
+  await page.locator('#view-office').click();
   await officeCompleted(page, 'SYNTHETIC LABS BETA').check();
   await review(page);
   assert.equal(await page.locator('#shiftReviewList button').count(), 0);
@@ -279,7 +282,7 @@ test('Cancel and Escape keep patient work; confirming clear resets search and al
 
 test('Recovered drafts retain derived copy statuses and search navigates by keyboard', async page => {
   await seed(page, 'SYNTHETIC RECOVERED COPIED'); await copy(page);
-  await page.locator('#newHouseBtn').click(); await seed(page, 'SYNTHETIC RECOVERED UNCOPIED', 1);
+  await pressNewHouse(page); await seed(page, 'SYNTHETIC RECOVERED UNCOPIED', 1);
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.reload();
   await page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
@@ -289,7 +292,7 @@ test('Recovered drafts retain derived copy statuses and search navigates by keyb
   await page.locator('#patientSearch').fill('RECOVERED COPIED');
   await historyEntry(page, 'SYNTHETIC RECOVERED COPIED').focus();
   await historyEntry(page, 'SYNTHETIC RECOVERED COPIED').press('Enter');
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 1');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
   assert.equal(await local(page, 'panel-visit').isVisible(), true);
   assert.equal(await page.evaluate(() => document.activeElement.id), await local(page, 'patientTitle').getAttribute('id'));
 });

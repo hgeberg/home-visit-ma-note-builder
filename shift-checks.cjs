@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, showVisit} = require('./qa/form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
 const patients = page => page.locator('#patients .patient');
@@ -45,7 +45,7 @@ async function copyPatient(page, index = 0, count = 1) {
 }
 
 async function startClear(page) {
-  await page.locator('#clearShiftBtn').click();
+  await pressClearShift(page);
   await page.locator('#clearShiftDialog').waitFor({ state: 'visible' });
   return page.locator('#clearShiftDialog');
 }
@@ -88,7 +88,7 @@ test('PDF export includes archived and live visits; canceling the save never cle
   await local(patient(page), 'newBtn').click();
   await sheet(page).getByRole('button', {name:'Clear this patient', exact:true}).click();
   await fillPatient(page, 'SYNTHETIC LIVE', 'Strep throat PCR');
-  await page.locator('#newHouseBtn').click();
+  await pressNewHouse(page);
   await fillPatient(page, 'SYNTHETIC THIRD', '', 1);
   await local(patient(page,1),'f_notes').fill('Synthetic Unicode note: Café 你好. ' + 'Long note for page wrapping. '.repeat(160));
   await patient(page,1).locator('[data-item="flu"] input[type="checkbox"]').check();
@@ -146,6 +146,7 @@ test('PDF download fallback keeps the shift; an empty shift does not create a fi
   await page.getByText('There are no patient visits to save for this shift.').waitFor();
   assert.equal(await page.locator('#downloadShiftPdf').isVisible(),false);
   await page.locator('#cancelClearShift').click();
+  await showVisit(page);
   await fillPatient(page,'SYNTHETIC DOWNLOAD','');
   await page.evaluate(() => Object.defineProperty(navigator,'canShare',{configurable:true,value:()=>false}));
   await startClear(page);
@@ -220,7 +221,8 @@ test('canceling or escaping the shift confirmation preserves every patient and O
   await startClear(page);
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#clearShiftDialog').isVisible(), false);
-  assert.equal(await page.locator('#officeSection').isVisible(), true);
+  // Clear shift sits in Patients Seen (v9.6.0), so escaping leaves that view open.
+  assert.equal(await page.locator('#seenSection').isVisible(), true);
   assert.deepEqual(await records(page), before);
   assert.equal((await draft(page)).patients.length, 2);
   assert.equal(await page.evaluate(() => localStorage.getItem('hvnb_current_shift_generation')), generation);
@@ -471,7 +473,7 @@ test('separate Office and shift controls fit desktop and mobile screens', async 
       try {
         await page.goto(origin);
         await patients(page).first().waitFor();
-        await page.locator('#clearShiftBtn').waitFor();
+        await page.locator('#clearShiftBtn').waitFor({ state: 'attached' });
         await entry.run({ page, origin });
         assert.deepEqual(errors, [], 'No browser JavaScript errors');
         console.log(`PASS ${entry.name}`);

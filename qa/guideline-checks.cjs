@@ -67,7 +67,7 @@ test('Missing-vital options stay out of the form and appear only when Copy is pr
   await vitalOption(page,'temp','Unable to obtain').click();
   await vitalExplanation(page,'temp').fill('SYNTHETIC thermometer unavailable');
   await vitalOption(page,'weight','Pt refused').click();
-  await dialog(page).getByRole('button',{name:'Copy anyways',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Copy anyway',exact:true}).click();
   await field(page,'sentBanner').waitFor({state:'visible'});
   const copied = await page.evaluate(() => window.syntheticCopied);
   assert.match(copied,/Temperature not obtained:.*Unable to obtain.*SYNTHETIC thermometer unavailable/);
@@ -103,10 +103,10 @@ test('Unable to obtain accepts an optional explanation and cancel leaves answers
   assert.match(copied,/Height not obtained: Unable to obtain/);
 });
 
-test('Copy anyways bypasses missing vitals without inventing unavailable or refused reasons', async page => {
+test('Copy anyway bypasses missing vitals without inventing unavailable or refused reasons', async page => {
   await seed(page,'SYNTHETIC COPY WITHOUT VITALS',0,false);
   await inspectCopy(page);
-  await dialog(page).getByRole('button',{name:'Copy anyways',exact:true}).click();
+  await dialog(page).getByRole('button',{name:'Copy anyway',exact:true}).click();
   await field(page,'sentBanner').waitFor({state:'visible'});
   const copied=await page.evaluate(() => window.syntheticCopied);
   assert.match(copied,/SYNTHETIC COPY WITHOUT VITALS/);
@@ -163,11 +163,11 @@ test('Popup measurements validate before either copy action and mix with missing
   await dialog(page).getByRole('button', {name:'Copy message', exact:true}).click();
   assert.match(await dialog(page).getByRole('alert').innerText(), /Temperature: enter a measurement/);
   await vitalInput(page, 'temp').fill('99.2');
-  await dialog(page).getByRole('button', {name:'Copy anyways', exact:true}).click();
+  await dialog(page).getByRole('button', {name:'Copy anyway', exact:true}).click();
   assert.match(await dialog(page).getByRole('alert').innerText(), /Height: enter feet and inches/);
   assert.equal(await page.evaluate(() => window.syntheticCopied), undefined);
   await vitalInput(page, 'height', 'height_in').fill('11');
-  await dialog(page).getByRole('button', {name:'Copy anyways', exact:true}).click();
+  await dialog(page).getByRole('button', {name:'Copy anyway', exact:true}).click();
   await field(page, 'sentBanner').waitFor({state:'visible'});
   const copied = await page.evaluate(() => window.syntheticCopied);
   assert.match(copied, /Temp: 99.2/);assert.match(copied, /Weight not obtained: Pt refused/);assert.match(copied, /Height: 5 ft 11 in/);
@@ -464,7 +464,7 @@ test('New preferences and conditional UTI checks fit mobile and desktop widths',
   await page.setViewportSize({width:320,height:900});await inspectCopy(page);
   await vitalOption(page,'temp','Unable to obtain').click();
   await vitalExplanation(page,'temp').fill('SYNTHETIC device unavailable');
-  assert.equal(await dialog(page).getByRole('button',{name:'Copy anyways',exact:true}).isVisible(),true);
+  assert.equal(await dialog(page).getByRole('button',{name:'Copy anyway',exact:true}).isVisible(),true);
   await page.screenshot({path:path.join(root,'qa','guideline-vitals-popup-320.png')});
   await goBack(page);
   await field(page, 'f_temp').fill('98.6');await field(page, 'f_weight').fill('145');

@@ -1,7 +1,7 @@
 /* Integration checks for v8.13; disposable browser contexts, dummy records. */
 const fs = require('node:fs'), http = require('node:http'), assert = require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressClearShift} = require('./qa/form-fixtures.cjs');
 const tests = [], test = (name, run, offline = false) => tests.push({name, run, offline});
 const f = (p,id,n=0) => p.locator('.patient').nth(n).locator('[data-local-id="'+id+'"]');
 const stored = p => p.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_office') || '[]'));
@@ -61,7 +61,7 @@ test('Undo Office removal restores that entry without overwriting another tab', 
   await p.locator('#undoAction').click();const result=await stored(p);assert.equal(result.length,2);assert.deepEqual(result.find(o=>o.id===original.id),original);
 });
 test('Undo is invalidated by Clear shift, including a shift cleared in another tab', async(p,c,url)=>{
-  await seed(p);await clear(p);const q=await c.newPage();await q.goto(url);await q.locator('#clearShiftBtn').click();await q.locator('#confirmClearShift').click();
+  await seed(p);await clear(p);const q=await c.newPage();await q.goto(url);await pressClearShift(q);await q.locator('#confirmClearShift').click();
   await answerClearQuestion(q);
   await p.locator('#undoNotice').waitFor({state:'hidden'});assert.equal(await f(p,'f_name').inputValue(),'');assert.deepEqual(await stored(p),[]);
 });
@@ -83,7 +83,7 @@ test('Existing v8.12 data migrates once and old writes cannot alter current reco
   const q=await c.newPage();await q.goto(url);await restore(q);assert.equal(await f(q,'f_name').inputValue(),'SYNTHETIC RESTORED');assert.equal((await stored(q))[0].name,'SYNTHETIC LEGACY');
   await q.evaluate(()=>{localStorage.setItem('hvnb_office','[]');localStorage.setItem('hvnb_shift_generation','old-tab-shift');});
   await q.reload();await restore(q);assert.equal((await stored(q))[0].name,'SYNTHETIC LEGACY');
-  await q.locator('#clearShiftBtn').click();await q.locator('#confirmClearShift').click();await answerClearQuestion(q);await q.reload();assert.deepEqual(await stored(q),[]);
+  await pressClearShift(q);await q.locator('#confirmClearShift').click();await answerClearQuestion(q);await q.reload();assert.deepEqual(await stored(q),[]);
 });
 test('Historical links have their own storage and leave the current app intact', async(p,c,url)=>{
   await seed(p);await copy(p);const before=await stored(p);

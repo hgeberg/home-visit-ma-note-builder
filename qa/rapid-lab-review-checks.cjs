@@ -36,12 +36,12 @@ async function checkpoint(page){
 
 test('An unmarked or negative rapid strep warns until its matching lab is entered', async page => {
   await selectedTest(page, 'strep').check();
-  assert.match(await warning(page, 'strep').innerText(), /no matching overnight lab.*strep PCR or culture/i);
+  assert.match(await warning(page, 'strep').innerText(), /no matching lab in Labs collected\/sent.*strep PCR or culture/i);
   await field(page, 'f_overnights').fill('4plex, UA');
   await result(page, 'strep', 'Negative').click();
   assert.equal(await warning(page, 'strep').isVisible(), true);
   await copy(page);
-  assert.match(await dialog(page).innerText(), /rapid strep: no matching overnight lab/i);
+  assert.match(await dialog(page).innerText(), /rapid strep: no matching lab in Labs collected\/sent/i);
   await dialog(page).getByRole('button', {name:'Copy anyway', exact:true}).click();
   await field(page, 'sentBanner').waitFor({state:'visible'});
   assert.match(await preview(page), /Rapid strep: NEGATIVE/);

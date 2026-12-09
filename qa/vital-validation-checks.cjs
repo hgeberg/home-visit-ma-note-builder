@@ -55,7 +55,7 @@ test('Visit accepts decimals and explicit units and preserves them through reope
   assert.match(await copied(page), /^Weight: 72\.5 kg$/m);
 });
 
-test('Malformed measurements are reviewed and omitted on Copy anyways without losing the entries', async page => {
+test('Malformed measurements are reviewed and omitted on Copy anyway without losing the entries', async page => {
   await enterPatient(page);
   await field(page, 'f_temp').fill('98.6 bananas');
   await field(page, 'f_weight').fill('0 lb');
@@ -70,7 +70,7 @@ test('Malformed measurements are reviewed and omitted on Copy anyways without lo
   await button(page, 'Go back').click();
   assert.equal(await field(page, 'f_temp').inputValue(), '98.6 bananas');
   await openReview(page);
-  assert.doesNotMatch(await copyAfterReview(page, 'Copy anyways'), /^(?:Temp|Weight):|not obtained/m);
+  assert.doesNotMatch(await copyAfterReview(page, 'Copy anyway'), /^(?:Temp|Weight):|not obtained/m);
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   const visit = await page.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_app_draft')).patients[0].vals);
   assert.equal(visit.temp, '98.6 bananas');
@@ -87,7 +87,7 @@ test('The copy dialog applies the same measurement validation and copies a reaso
   await button(page, 'Copy message').click();
   assert.match(await dialog(page).getByRole('alert').innerText(), /Temperature: enter a measurement/);
   await vitalValue(page, 'temp').fill('98.7 °F');
-  await button(page, 'Copy anyways').click();
+  await button(page, 'Copy anyway').click();
   assert.match(await dialog(page).getByRole('alert').innerText(), /Weight: enter a measurement/);
   assert.equal(await copied(page), undefined);
   await vitalValue(page, 'weight').fill('7 lb 5.5 oz');
@@ -109,7 +109,7 @@ test('An invalid entry on its own still opens review and cannot copy an empty no
   await field(page, 'f_temp').fill('not measured');
   await openReview(page);
   assert.equal(await row(page, 'temp').isVisible(), true);
-  await button(page, 'Copy anyways').click();
+  await button(page, 'Copy anyway').click();
   await dialog(page).waitFor({state:'hidden'});
   assert.equal(await copied(page), undefined);
   assert.equal(await field(page, 'f_temp').inputValue(), 'not measured');

@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.5.0">
+<meta name="note-builder-version" content="v9.6.0">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -91,7 +91,7 @@ a{color:var(--accent-text)}
 :focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
 .app{max-width:760px;margin-inline:auto;padding:14px 16px 40px}
 :root[data-installed-app] .app{padding-top:32px}
-.patient{margin-top:24px;padding-top:20px;border-top:3px solid var(--line);scroll-margin-top:12px}
+.patient{margin-top:16px;padding-top:14px;border-top:3px solid var(--line);scroll-margin-top:12px}
 .patient .top h2{margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere}
 .patient .top>div{min-width:0}
 .patient-actions{display:grid;gap:10px;margin-top:12px}
@@ -100,9 +100,10 @@ a{color:var(--accent-text)}
 .office-section{margin-top:20px;scroll-margin-top:16px}
 .workspace-tools{position:sticky;top:calc(var(--message-viewport-top,0px) + env(safe-area-inset-top,0px));z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:16px;padding-block:8px;background:var(--bg)}
 .workspace-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;flex:1;min-width:0;background:var(--chip);border:1px solid var(--chip-line);border-radius:12px;padding:4px}
-.workspace-tools>.btn{flex:none}
-@media(max-width:540px){.workspace-tools{flex-wrap:wrap}.workspace-tabs{flex-basis:100%}.workspace-tools>.btn{margin-left:auto}}
+@media(max-width:540px){.workspace-tools{flex-wrap:wrap}.workspace-tabs{flex-basis:100%}}
 .seen-section{margin-top:20px;scroll-margin-top:16px}
+.seen-actions{display:flex;flex-wrap:wrap;gap:8px}
+.seen-actions .btn{flex:1 1 200px}
 .seen-section h2{margin:0;font-size:21px}
 .seen-list{display:grid;gap:10px;margin-top:14px}
 .seen-visit{display:grid;gap:8px;padding:14px 16px;margin:0;min-width:0;overflow-wrap:anywhere}
@@ -149,7 +150,7 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .patient-navigator summary{font-weight:700;cursor:pointer}
 .patient-navigator .row{margin-top:10px}
 .patient-group{width:100%;min-width:0}
-.patient-group h3{margin:8px 0 6px;font-size:14px;color:var(--muted)}
+.patient-group h3{margin:8px 0 6px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
 .patient-navigator>#patientJumps{display:block;max-height:min(50vh,360px)}
 .patient-group .patient-jumps{margin-top:0;max-height:none;overflow:visible}
 .patient-jumps .btn[aria-current="page"]{border-color:var(--accent);background:var(--accent-soft)}
@@ -167,12 +168,16 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .shift-review-list{list-style:none;display:grid;gap:8px;margin:10px 0;padding:0;max-height:min(38vh,300px);overflow:auto}
 .shift-review-list .btn{display:grid;gap:6px;width:100%;text-align:left;overflow-wrap:anywhere}
 #shiftReviewSummary{font-weight:650}
-.house-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:18px}
-.house-toolbar h2{margin:0;font-size:20px}
+.house-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-top:12px}
+.house-toolbar h2{margin:0;font-size:20px;overflow-wrap:anywhere}
 .house-toolbar p{margin:3px 0 0;color:var(--muted);font-size:13px}
 .house-controls,.patient-actions .house-controls{display:flex;flex-wrap:wrap;gap:8px}
 .house-controls>.btn{flex:1;min-height:44px}
 .patient-actions .house-controls .add-patient{width:auto}
+/* New house appears once per screen: under the Teams message on wider screens and in the bottom bar on
+   phones. The toolbar's button shows only when every patient in the house is collapsed, hiding the message. */
+#newHouseBtn{display:none}
+@media(min-width:760px){#houseToolbar[data-all-collapsed] #newHouseBtn{display:block}}
 @media(max-width:420px){.house-toolbar>.house-controls{width:100%}.house-controls>.btn{white-space:normal}}
 .house-patient-nav{
   position:sticky;top:calc(var(--workspace-sticky-height,0px) + var(--message-viewport-top,0px) + env(safe-area-inset-top,0px));
@@ -197,7 +202,7 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .change-details ul,.preserved-answers ul{padding-left:20px;overflow-wrap:anywhere;white-space:pre-wrap}
 .change-details del{color:var(--danger)}
 .change-details ins{color:var(--ok)}
-.offline-status{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}
+.offline-status .btn{margin-left:6px;vertical-align:middle}
 @media(max-width:420px){.patient .top{flex-wrap:wrap}.patient .top>div:first-child{flex-basis:100%}.patient-heading-actions{justify-content:flex-start}.undo-notice{flex-wrap:wrap}}
 
 .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
@@ -260,7 +265,7 @@ textarea.inp{min-height:84px;resize:vertical}
 .flabel + .chips{margin-top:0}
 .chip{
   border:1px solid var(--chip-line);background:var(--chip);color:var(--chip-ink);border-radius:999px;
-  padding:7px 12px;font-size:14px;font-weight:650;cursor:pointer;min-height:36px;line-height:1.2
+  padding:8px 13px;font-size:14px;font-weight:650;cursor:pointer;min-height:40px;line-height:1.2
 }
 .chip[aria-pressed="true"],.chip[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chip.pos[aria-checked="true"]{background:var(--pos);border-color:var(--pos);color:var(--fill-ink)}
@@ -284,6 +289,10 @@ textarea.inp{min-height:84px;resize:vertical}
 .thead input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--accent)}
 .tkind{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted)}
 .testrow .res,.testrow .sub{margin-top:10px;align-items:center}
+/* Results are tapped quickly at the door: tall buttons with room between them, so a tap lands on the right one. */
+.testrow .res{gap:12px}
+.testrow .res .chip{min-height:48px;min-width:100px;padding:10px 16px;font-size:15px}
+.testrow .sub .chip,.test-awareness .chip{min-height:44px;min-width:64px}
 .test-awareness{margin-top:10px}
 .positive-flu-preference{display:grid;gap:10px;min-width:0;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .positive-flu-preference>p{margin:0}
@@ -341,6 +350,8 @@ textarea.inp{min-height:84px;resize:vertical}
   .message-rail [data-local-id="copyBtn"]{grid-column:1/-1;grid-row:1}
   .message-rail .message-new-house{display:block;grid-column:1/-1}
   .message-rail .actions .btn{font-size:14px}
+  .message-rail>.post-checks{flex:none}
+  :root[data-message-compact] .post-checks .small{display:none}
   :root[data-message-compact] .message-hint{display:none}
   :root[data-message-compact] .message-card>.sec-title{padding-top:10px}
   :root[data-message-compact] .message-rail .out-wrap{padding:8px 12px 12px}
@@ -350,10 +361,34 @@ textarea.inp{min-height:84px;resize:vertical}
   :root[data-message-compact] .message-rail [data-local-id="copyBtn"]{grid-column:1;grid-row:1}
   :root[data-message-compact] .message-rail .message-new-house{grid-column:2;grid-row:1}
 }
-@media(min-width:760px) and (max-width:1040px){.visit-main .grid{grid-template-columns:minmax(0,1fr)}.visit-main .full{grid-column:1}}
+/* iPad held upright: short answers share a row (Temp, O2 and HR three across; pairs of short answers two
+   across), so less scrolling is needed to reach Pharmacy and Tests. Long answers keep the full width. */
+@media(min-width:760px) and (max-width:1040px){
+  .visit-main .grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 12px}
+  .visit-main .grid>.field{grid-column:span 6}
+  .visit-main .grid>.field[data-field="name"]{grid-column:span 4}
+  .visit-main .grid>.field:is([data-field="dob"],[data-field="temp"],[data-field="o2"],[data-field="hr"]){grid-column:span 2}
+  .visit-main .grid>.field:is([data-field="duration"],[data-field="exposure"],[data-field="allergies"],[data-field="history"],[data-field="meds"],[data-field="abx_name"],[data-field="abx_when"],[data-field="bp"],[data-field="weight"],[data-field="pharmacy"],[data-field="formpref"]){grid-column:span 3}
+}
 @media print{.visit-workspace{display:block}.message-rail{position:static;max-height:none;overflow:visible}.message-card{display:block}.message-rail .out-wrap{display:block}.message-rail .output{max-height:none}}
 @media print{.workspace-tools,.tabs{position:static}.house-visit-layout{display:block}.phone-house-action,.house-patient-nav{display:none}}
 
+/* Age beside the DOB, and the vitals typo check under a measurement. */
+.flabel-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;margin-bottom:6px}
+.flabel-row .flabel{margin-bottom:0}
+.dob-age{font-size:13px;font-weight:700;color:var(--muted)}
+.vital-typo{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--warn-soft);border:1px solid var(--warn-line);color:var(--warn);font-size:13px;font-weight:680;line-height:1.35}
+.vital-typo p{margin:0}
+.vital-typo .btn{margin-top:8px;min-height:40px;padding:7px 12px;font-size:14px;color:var(--warn);border-color:var(--warn-line);background:var(--card)}
+/* After Copy, the button keeps the copy time, and turns orange once the note changes. */
+.btn.copied{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.btn.recopy{background:var(--warn);border-color:var(--warn);color:var(--card)}
+.post-checks{margin-top:12px}
+.post-checks .steps{padding-top:6px}
+.post-checks .steps>.field{min-width:0}
+.post-checks .small{margin:0;padding:0 16px 14px}
+.note-fold>summary{cursor:pointer;font-size:13.5px;font-weight:720;color:var(--accent-text);padding:4px 0;min-height:32px}
+.note-fold>.note{margin-top:6px}
 .scrim{
   position:fixed;inset:0;z-index:100;background:var(--scrim);display:flex;align-items:flex-end;justify-content:center;
   padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px))
@@ -390,10 +425,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.5.0</b> · All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
-    <p class="sub"><a href="previous-version.html" target="_blank" rel="noopener">Open original v8.7</a> · <a href="backups/before-office-overnights-2026-10-11/index.html" target="_blank" rel="noopener">Open previous v8.8</a></p>
+    <p class="sub"><b>v9.6.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
-  <div class="offline-status small"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></div>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
   <div id="draftReadWarning" class="banner warn" role="alert" hidden>
     <p>Saved drafts could not be read. They have not been changed. Retry before entering patients.</p>
@@ -409,7 +443,6 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
       <button type="button" class="tab" role="tab" id="view-seen" aria-controls="seenSection" aria-selected="false" tabindex="-1">Patients Seen</button>
       <button type="button" class="tab" role="tab" id="view-office" aria-controls="officeSection" aria-selected="false" tabindex="-1">Office</button>
     </nav>
-    <button type="button" class="btn danger" id="clearShiftBtn">Clear shift</button>
     <div id="draftWarning" class="banner warn draft-warning" role="alert" hidden></div>
   </div>
   <p id="shiftStatus" class="small" role="status" aria-live="polite"></p>
@@ -429,7 +462,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
   <section id="houseToolbar" class="house-toolbar" aria-label="Current house">
     <div><h2 id="houseHeading" tabindex="-1">House 1</h2><p id="houseSummary">Patients in this house share this page.</p></div>
     <div class="house-controls"><button class="btn" type="button" id="appendPatient">+ Add patient in this house</button><button class="btn primary" type="button" id="newHouseBtn">New house →</button></div>
-    <div class="row"><button class="btn small" type="button" id="collapsePatients">Collapse all</button><button class="btn small" type="button" id="expandPatients">Expand all</button></div>
+    <div class="row" id="houseCollapseRow"><button class="btn small" type="button" id="collapsePatients">Collapse all</button><button class="btn small" type="button" id="expandPatients">Expand all</button></div>
   </section>
   <div class="house-visit-layout">
     <nav id="housePatientNav" class="house-patient-nav" aria-label="Patients in this house" hidden></nav>
@@ -440,7 +473,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
     <h2 id="seenHeading" tabindex="-1">Patients Seen</h2>
     <p class="office-summary">All patients from this shift, with or without tests. Visits save automatically as you enter them. Delete a canceled, uncopied patient from their house to remove that visit; copied visits stay here until you clear the shift.</p>
     <div class="seen-pdf">
-      <button type="button" class="btn" id="seenSavePdf">Save shift summary PDF</button>
+      <div class="seen-actions">
+        <button type="button" class="btn" id="seenSavePdf">Save shift summary PDF</button>
+        <button type="button" class="btn danger" id="clearShiftBtn">Clear shift</button>
+      </div>
       <a class="btn" id="seenDownloadPdf" target="_blank" rel="noopener" hidden>Open / download PDF</a>
       <p id="seenPdfStatus" class="small pdf-status" role="status" aria-live="polite"></p>
     </div>
@@ -512,7 +548,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <template id="patientTemplate">
   <section class="patient">
     <header class="top">
-      <div><h2 id="patientTitle" tabindex="-1"></h2><p class="sub">Other patients in this house stay on this page. Open earlier houses from Patients today.</p></div>
+      <div><h2 id="patientTitle" tabindex="-1"></h2></div>
       <div class="patient-heading-actions"><button type="button" class="btn small danger" id="deletePatientBtn" hidden>Delete patient</button><button type="button" class="btn small" id="collapseBtn" aria-expanded="true" aria-controls="patientBody">Collapse</button></div>
     </header>
     <div id="saveState" class="save-state" role="status"></div>
@@ -521,7 +557,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
     <div class="visit-main">
     <nav class="tabs" aria-label="Patient sections">
       <div class="seg" role="tablist">
-        <button type="button" class="tab" role="tab" id="tab-visit" aria-controls="panel-visit" aria-selected="true">Visit</button>
+        <button type="button" class="tab" role="tab" id="tab-visit" aria-controls="panel-visit" aria-selected="true">Form</button>
         <button type="button" class="tab" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="false">Checklist <span class="badge" id="badge-check"></span></button>
       </div>
     </nav>
@@ -546,11 +582,16 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
       </div>
       <div id="status" class="patient-status" role="status" aria-live="polite"></div>
     </div>
+    <section id="postChecks" class="card post-checks" aria-labelledby="postChecksTitle" hidden>
+      <h3 id="postChecksTitle" class="sec-title">When you post in Teams</h3>
+      <div id="postCheckList" class="steps"></div>
+      <p class="small">Ticks here also tick the Checklist tab.</p>
+    </section>
     </aside>
     </div>
     <div class="patient-actions">
-      <div class="house-controls"><button type="button" class="btn add-patient" id="addPatientBtn">+ Add another patient in this house</button><button type="button" class="btn primary" id="nextHouseBtn">New house →</button></div>
-      <p class="patient-caption">Add a patient here for the same house, or open a fresh page for a new house. Earlier patients stay in Patients today.</p>
+      <div class="house-controls"><button type="button" class="btn add-patient" id="addPatientBtn">+ Add another patient in this house</button></div>
+      <p class="patient-caption">Add a patient here for the same house. Earlier patients stay in Patients today.</p>
     </div>
     </div>
     <div id="sheetHost"></div>
@@ -934,6 +975,7 @@ const PHARMACY_PRESETS = ['Madison', 'Westgate', 'Maple', 'Refuah'];
 // iOS Safari copies text that starts like "Symptoms: ..." as a web address, and Teams then pastes it
 // as Symptoms:%20Sore%20throat... An invisible zero-width space in front stops it looking like one.
 const COPY_PREFIX = '\u200B';
+const VITAL_TYPO_FIELDS = ['temp', 'o2', 'hr', 'weight'];
 const TABS = ['visit', 'check', 'office'];
 const PATIENT_TABS = ['visit', 'check'];
 
@@ -1029,6 +1071,26 @@ function validDob(v, allowNotApplicable = false){
   const localDate = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
   return calendarDate <= localDate;
 }
+// Age from a valid MM/DD/YYYY date of birth, in whole calendar months and days.
+function ageFromDob(value, now = new Date()){
+  const text = String(value ?? '').trim();
+  if(!validDob(text)) return null;
+  const [month, day, year] = text.split('/').map(Number);
+  let months = (now.getFullYear() - year) * 12 + now.getMonth() + 1 - month;
+  if(now.getDate() < day) months--;
+  const born = new Date(year, month - 1, day), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  born.setFullYear(year);
+  const days = Math.round((today - born) / 86400000);
+  return {months:Math.max(0, months), days:Math.max(0, days)};
+}
+// Years from age 2, months under 2, and weeks or days for a newborn.
+function ageText(age){
+  if(!age) return '';
+  if(age.months >= 24) return 'age ' + Math.floor(age.months / 12);
+  if(age.months >= 1) return 'age ' + age.months + (age.months === 1 ? ' month' : ' months');
+  if(age.days >= 7) return 'age ' + Math.floor(age.days / 7) + (age.days < 14 ? ' week' : ' weeks');
+  return 'age ' + age.days + (age.days === 1 ? ' day' : ' days');
+}
 
 /* ---------- default layout ---------- */
 
@@ -1058,8 +1120,8 @@ function defaultLayout(){
       { id:'temp', type:'text', label:'Temp', ph:'98.7 °F', im:'decimal' },
       { id:'o2', type:'text', label:'O2', ph:'98%', im:'numeric' },
       { id:'hr', type:'text', label:'HR', ph:'72 bpm', im:'numeric' },
-      { id:'bp', type:'text', label:'BP', ph:'When requested or as needed', chips: chips('N/A') },
-      { id:'weight', type:'text', label:'Weight', ph:'Weight in lb for every patient', im:'decimal' },
+      { id:'bp', type:'text', label:'BP', ph:'If asked or needed', chips: chips('N/A') },
+      { id:'weight', type:'text', label:'Weight', ph:'Weight in lb', im:'decimal' },
       ...heightFields(),
       ...vitalGuidelineFields()
     ]},
@@ -1416,6 +1478,10 @@ function normalizeLayout(){
   if(tamifluForm?.type === 'choice') tamifluForm.when = 'tamiflu';
   const vitalNote = fieldById('vitals_note');
   if(vitalNote?.label === 'Collect temperature, height and weight for every patient. If unavailable or refused, record why. Patient-reported approximate height is acceptable.') vitalNote.label = 'Collect temperature, height and weight for every patient. Patient-reported approximate height is acceptable.';
+  // Shorter hints fit the half-width BP and Weight boxes on an iPad. Edited hints are left alone.
+  const weightHint = fieldById('weight'), bpHint = fieldById('bp');
+  if(weightHint?.ph === 'Weight in lb for every patient') weightHint.ph = 'Weight in lb';
+  if(bpHint?.ph === 'When requested or as needed') bpHint.ph = 'If asked or needed';
   const correctionTag = fieldById('k_tagcorr');
   if(correctionTag?.label === 'Correction: tagged the person who posted the stop') correctionTag.label = 'Correction: tagged the office staff';
   const strepReq = fieldById('o_strep');
@@ -1703,7 +1769,7 @@ function context(vals, layout = L){
     const group = rapidLabGroup(item);
     if(group && !matchingLabs[group].length){
       const options = group === 'strep' ? 'strep PCR or culture' : '4plex, RPP, or matching PCR';
-      rapidLabWarnings[field + ':' + item.id] = item.n + ': no matching overnight lab selected (' + options + ').';
+      rapidLabWarnings[field + ':' + item.id] = item.n + ': no matching lab in Labs collected/sent (' + options + ').';
     }
   }
   const did = (id, re) => ticked.some(({item}) => item.id === id || re.test(item.n));
@@ -1789,6 +1855,54 @@ function heightParts(vals){
   }
   return /^\d$/.test(feet) && /^\d{1,2}(?:\.\d+)?$/.test(inches) && Number(inches) < 12 ? {feet, inches} : null;
 }
+// A vital outside the expected range is nearly always a typo, such as 986 for 98.6. Nothing typed is
+// changed: the form points the number out and, when a slipped decimal point explains it and lands on a
+// common reading, offers that fix. Entries with other units, such as ounces, are not checked.
+function vitalTypo(id, value){
+  const text = String(value ?? '').trim();
+  const parts = text.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))[^\S\r\n]*(.*)$/);
+  if(!parts) return null;
+  const typed = parts[1], amount = Number(typed), unit = parts[2].trim();
+  if(!Number.isFinite(amount)) return null;
+  let label, expected, common, range, whole = false;
+  if(id === 'temp'){
+    label = 'Temp';
+    if(/^(?:(?:[°º]\s*|deg(?:rees?)?\.?\s*)?c(?:elsius)?|℃)$/i.test(unit)){ expected = [[34, 42.5]]; common = [[35, 41]]; range = '34 to 42.5 °C'; }
+    else if(!unit || /^(?:(?:[°º]\s*|deg(?:rees?)?\.?\s*)?f(?:ahrenheit)?|℉)$/i.test(unit)){
+      // Without a unit, a reading such as 37.2 is taken as Celsius.
+      expected = unit ? [[93, 108]] : [[93, 108], [34, 42.5]]; common = unit ? [[95, 106]] : [[95, 106], [35, 41]];
+      range = unit ? '93 to 108 °F' : '93 to 108 °F, or 34 to 42.5 °C';
+    }else return null;
+  }else if(id === 'o2'){
+    if(unit && unit !== '%') return null;
+    label = 'O2'; expected = [[70, 100]]; common = [[85, 100]]; range = '70 to 100%'; whole = true;
+  }else if(id === 'hr'){
+    if(unit && !/^(?:bpm|beats?(?:\s*\/\s*|\s+(?:per|a)\s+)min(?:ute)?)$/i.test(unit)) return null;
+    label = 'HR'; expected = [[30, 250]]; common = [[50, 200]]; range = '30 to 250'; whole = true;
+  }else if(id === 'weight'){
+    label = 'Weight';
+    if(!unit || /^(?:lbs?\.?|pounds?)$/i.test(unit)){ expected = [[1, 600]]; common = [[3, 400]]; range = '1 to 600 lb'; }
+    else if(/^(?:kgs?\.?|kilos?|kilograms?)$/i.test(unit)){ expected = [[0.5, 270]]; common = [[1.5, 180]]; range = '0.5 to 270 kg'; }
+    else return null;
+  }else return null;
+  const within = (n, ranges) => ranges.some(([low, high]) => n >= low && n <= high);
+  if(within(amount, expected)) return null;
+  // A number too big lost its decimal point (986 for 98.6); a number too small with a point has it
+  // in the wrong place (9.86 for 98.6). A short whole number, like 9 for an O2, gets no guess.
+  const tries = amount > Math.max(...expected.map(([, high]) => high)) ? [amount / 10, amount / 100] : amount > 0 && typed.includes('.') ? [amount * 10] : [];
+  let fix = '';
+  for(const guess of tries){
+    const rounded = Math.round(guess * 10) / 10;
+    if(Math.abs(rounded - guess) < 1e-9 && within(rounded, common) && (!whole || Number.isInteger(rounded))){
+      fix = String(rounded) + (unit ? (unit === '%' ? '' : ' ') + unit : '');
+      break;
+    }
+  }
+  return {id, label, typed:text, fix, range};
+}
+function vitalTypoText(typo){
+  return typo.fix ? typo.typed + ' looks like a typo (did you mean ' + typo.fix + '?)' : typo.typed + ' is outside the expected range (' + typo.range + ')';
+}
 function whenOK(w, ctx){
   if(!w) return true;
   return (Array.isArray(w) ? w : [w]).every(k => (k in ctx) ? !!ctx[k] : true);
@@ -1847,6 +1961,8 @@ function buildOutput(vals, layout = L){
           v = f.id === 'temp' ? ctx.tempMeasurement : ctx.weightMeasurement;
           if(!v){ hasInvalidEntry = true; continue; }
         }
+        const typo = vitalTypo(f.id, vals[f.id]);
+        if(typo) issues.push(name + ': ' + vitalTypoText(typo));
         if(!f.keepLines) v = v.replace(/\s*\n+\s*/g, '; ');
         lines.push(name + ': ' + v);
       } else if(f.req) issues.push(name + ': not entered');
@@ -2038,6 +2154,7 @@ function renderAll(){
     $('#panel-' + t).hidden = t !== tab;
     $('#tab-' + t).setAttribute('aria-selected', t === tab ? 'true' : 'false');
   }
+  renderPostChecks();
   configurePatientTabs();
   renderOfficePanel();
   refresh();
@@ -2167,7 +2284,10 @@ function renderField(sec, f){
   const w = h('div', {class:'field' + (full ? ' full' : ''), data:{field:f.id}});
   if(f.when) w.dataset.when = JSON.stringify(f.when);
   if(f.type === 'note'){
-    w.append(h('div', {class:'note', text:f.label, data:{labelOf:f.id}}));
+    const note = h('div', {class:'note', text:f.label, data:{labelOf:f.id}});
+    // The long lab reference opens with one tap instead of filling the Tests card.
+    w.append(f.id === 'lab_selection_note' ? h('details', {class:'note-fold'}, h('summary', {text:'Which lab to send'}), note) : note);
+    if(/\bunder\s*2\b/i.test(f.label)) w.dataset.underTwo = '';
   } else if(f.type === 'check'){
     w.append(checkRow(f.id, f.label, f.remind, 'f_' + f.id));
   } else if(f.type === 'mirror'){
@@ -2202,7 +2322,11 @@ function textField(f){
     autocapitalize: f.type === 'dob' ? 'off' : (f.cap || 'sentences'),
     spellcheck: f.cap === 'words' ? 'false' : null,
     autocorrect: f.cap === 'words' ? 'off' : null});
-  if(!isArea) inp.type = 'text';
+  if(!isArea){
+    inp.type = 'text';
+    inp.setAttribute('enterkeyhint', 'next');
+    inp.addEventListener('keydown', nextOnEnter);
+  }
   if(f.type === 'dob') inp.setAttribute('inputmode', 'numeric');
   else if(f.im) inp.setAttribute('inputmode', f.im);
   if(f.id === 'height_ft') inp.maxLength = 1;
@@ -2224,9 +2348,50 @@ function textField(f){
     V.height_in = inp.value = height.inches;
     refresh({user:true});
   });
-  const parts = [h('label', {class:'flabel', for:id, text:f.label, data:{labelOf:f.id}}), inp];
+  const label = h('label', {class:'flabel', for:id, text:f.label, data:{labelOf:f.id}});
+  // The patient's age sits beside the DOB label rather than inside it.
+  const parts = [f.id === 'dob' && f.type === 'dob' ? h('div', {class:'flabel-row'}, label, h('span', {class:'dob-age', data:{ageOf:f.id}})) : label, inp];
+  if(VITAL_TYPO_FIELDS.includes(f.id)){
+    parts.push(h('div', {class:'vital-typo', role:'status', hidden:true, data:{typoOf:f.id}}));
+    inp.addEventListener('blur', () => renderVitalTypos());
+  }
   if(f.chips && f.chips.length) parts.push(shortcutRow(f, inp));
   return parts;
+}
+
+// The iPad keyboard's return key reads Next and moves to the next box of the form, like Tab. On the
+// last box it closes the keyboard. Text areas keep return for new lines.
+function nextOnEnter(event){
+  if(event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+  const current = event.currentTarget;
+  const boxes = $$('#panel-visit input.inp, #panel-visit textarea.inp').filter(box => !box.disabled && !box.readOnly && box.getClientRects().length);
+  const at = boxes.indexOf(current);
+  if(at < 0) return;
+  event.preventDefault();
+  const next = boxes[at + 1];
+  if(next) next.focus(); else current.blur();
+}
+
+// Under each vital, a number that looks like a typo is pointed out, with its likely fix when there is
+// one. A new warning waits until the box is left, so it does not flash while the number is typed.
+function renderVitalTypos(){
+  for(const box of $$('[data-typo-of]')){
+    const id = box.dataset.typoOf, input = $('#f_' + id);
+    const typo = vitalTypo(id, V[id]);
+    if(typo && box.hidden && input && document.activeElement === input) continue;
+    const key = typo ? typo.typed + '|' + typo.fix : '';
+    if(box.dataset.key === key && box.hidden === !typo) continue;
+    box.dataset.key = key;
+    box.hidden = !typo;
+    box.replaceChildren();
+    if(!typo) continue;
+    box.append(h('p', {text:typo.fix ? typo.typed + ' looks like a typo.' : typo.typed + ' is outside ' + typo.range + '. Check it.'}));
+    if(typo.fix) box.append(h('button', {type:'button', class:'btn', text:'Use ' + typo.fix, data:{typoFix:id}, onclick:() => {
+      V[id] = typo.fix;
+      if(input){ input.value = typo.fix; input.focus({preventScroll:true}); }
+      refresh({user:true, field:'f_' + id});
+    }}));
+  }
 }
 
 // A fill shortcut swaps the whole answer. It may do that without asking only when
@@ -2273,7 +2438,8 @@ function choiceField(f){
   parts.push(group);
   if(f.detail){
     const d = f.detail;
-    const inp = h('input', {type:'text', class:'inp detail', id:'f_' + d.id, placeholder:d.ph || '', 'aria-label':d.ph || f.label + ' details', autocomplete:'off', data:{detailOf:f.id, detailOn:d.on}});
+    const inp = h('input', {type:'text', class:'inp detail', id:'f_' + d.id, placeholder:d.ph || '', 'aria-label':d.ph || f.label + ' details', autocomplete:'off', enterkeyhint:'next', data:{detailOf:f.id, detailOn:d.on}});
+    inp.addEventListener('keydown', nextOnEnter);
     inp.value = V[d.id] || '';
     inp.addEventListener('input', () => { V[d.id] = inp.value; refresh({user:true, field:inp.dataset.localId}); });
     parts.push(inp);
@@ -2308,7 +2474,8 @@ function testsField(f){
     const row = h('div', {class:'testrow', data:{fid:f.id, item:it.id, testName:it.n}});
     row.append(h('label', {class:'thead', for:cid}, cb, h('span', {text:it.n}),
       it.kind === 'done' ? h('span', {class:'tkind', text:'no result to mark'}) : null));
-    if(it.hint) row.append(h('div', {class:'hint', text:it.hint}));
+    // A note such as No strep under 2 yrs hides once the DOB shows the patient is 2 or older.
+    if(it.hint) row.append(h('div', {class:'hint', text:it.hint, data:/\bunder\s*2\b/i.test(it.hint) ? {underTwo:''} : null}));
     if(it.kind !== 'done'){
       const res = h('div', {class:'chips res', role:'radiogroup', 'aria-label':it.n + ' result'});
       for(const r of ['Positive', 'Negative', 'running']){
@@ -2433,6 +2600,13 @@ function refresh(opts){
     let w = null; try{ w = JSON.parse(el.dataset.when); }catch(e){}
     el.hidden = !whenOK(w, ctx);
   });
+  // The age shows beside the DOB, and notes meant only for children under 2 hide once the DOB shows 2 or older.
+  const age = ageFromDob(V.dob);
+  $$('[data-age-of]').forEach(el => { const text = age ? '· ' + ageText(age) : ''; if(el.textContent !== text) el.textContent = text; });
+  $$('[data-under-two]').forEach(el => {
+    let w = null; try{ w = el.dataset.when ? JSON.parse(el.dataset.when) : null; }catch(e){}
+    el.hidden = (!!age && age.months >= 24) || !whenOK(w, ctx);
+  });
   $$('[data-detail-of]').forEach(inp => { inp.hidden = V[inp.dataset.detailOf] !== inp.dataset.detailOn; });
   $$('[data-sub-of]').forEach(row => { row.hidden = V[row.dataset.subOf] !== row.dataset.subOn; });
   $$('section.card[data-sec]').forEach(card => {
@@ -2484,6 +2658,14 @@ function refresh(opts){
   const out = $('#output');
   if(out){ out.value = res.text ? COPY_PREFIX + res.text : ''; autoSize(out); }
   renderTagLine(ctx);
+  // After the first copy, the When you post ticks sit under Copy and take over from the tag reminder.
+  const postChecks = $('#postChecks');
+  if(postChecks){
+    postChecks.hidden = !M.sentAt || !$$('#postCheckList > .field').some(row => !row.hidden);
+    if(!postChecks.hidden) $('#tagLine').hidden = true;
+  }
+  renderVitalTypos();
+  renderCopyButton(res.text);
   renderSent(res.text);
   renderSaveState(res.text);
   updateBadges(ctx);
@@ -2555,6 +2737,39 @@ function renderSaveState(text = buildOutput(V).text){
   el.textContent = copied + ' · ' + saved;
   el.classList.toggle('warn', pending || !!(M.sentAt && text !== M.sentText));
   page.updateTitles();
+}
+
+// The Copy button says what happened: Copy message before the first copy, the copy time while the
+// message still matches what was copied, and an orange Copy again once it has changed.
+let copyTarget = '';
+function renderCopyButton(text = buildOutput(V).text){
+  const button = $('#copyBtn');
+  if(!button) return;
+  const busy = page.copyInProgress();
+  const copied = !!M.sentAt && text === M.sentText, changed = !!M.sentAt && !copied;
+  const label = busy ? 'Copy in progress…' : copied ? 'Copied at ' + fmtTime(M.sentAt) : changed ? 'Copy again (changed)' : 'Copy message';
+  button.disabled = busy;
+  button.classList.toggle('primary', busy || !M.sentAt);
+  button.classList.toggle('copied', !busy && copied);
+  button.classList.toggle('recopy', !busy && changed);
+  const shown = !busy && copied ? '✓ ' + label : label;
+  if(button.textContent !== shown) button.textContent = shown;
+  button.setAttribute('aria-label', (busy ? 'Copy in progress' : copied ? label + '. Copy again' : label) + (copyTarget ? ' for ' + copyTarget : ''));
+}
+
+// The Checklist's When you post ticks, repeated under Copy. Each tick is the same answer as in Checklist.
+function renderPostChecks(){
+  const list = $('#postCheckList');
+  if(!list) return;
+  list.textContent = '';
+  const section = secsOf('check').find(sec => sec.id === 'k_post');
+  for(const f of section ? section.fields : []){
+    if(f.type !== 'check') continue;
+    const row = h('div', {class:'field', data:{postField:f.id}});
+    if(f.when) row.dataset.when = JSON.stringify(f.when);
+    row.append(checkRow(f.id, f.label, f.remind, 'p_' + f.id));
+    list.append(row);
+  }
 }
 
 function messageStatus(vals, meta, layout = L){
@@ -2664,6 +2879,7 @@ function setCollapsed(value){
   $('#collapseBtn').textContent = collapsed ? 'Expand' : 'Collapse';
   $('#collapseBtn').setAttribute('aria-expanded', String(!collapsed));
   if(!collapsed) autoSize($('#output'));
+  page.updateHouseControls();
   saveDraftSoon();
 }
 
@@ -2873,17 +3089,17 @@ function vitalCopyReview(missing, warnings, finishCopy){
       return false;
     }
     if(skipMissing || rows.every(row => row.selected())) return true;
-    error.textContent = 'Enter a measurement or choose a reason for each missing vital, or select Copy anyways.';
+    error.textContent = 'Enter a measurement or choose a reason for each missing vital, or select Copy anyway.';
     return false;
   };
   sheet({title:'Missing vitals', body:[
-    'Enter each measurement or choose why it was not recorded. Copy anyways skips vitals left without a valid measurement or reason.',
+    'Enter each measurement or choose why it was not recorded. Copy anyway skips vitals left without a valid measurement or reason.',
     ...rows.map(row => row.node),
     warnings.length ? h('div', {}, h('p', {text:'Also check:'}), h('ul', {class:'steplist'}, warnings.map(text => h('li', {text})))) : null,
     error
   ], buttons:[
     {label:'Go back'},
-    {label:'Copy anyways', validate:() => validate(true), on:copy},
+    {label:'Copy anyway', validate:() => validate(true), on:copy},
     {label:'Copy message', kind:'primary', validate:() => validate(false), on:copy}
   ]});
 }
@@ -3274,7 +3490,6 @@ function bind(){
   $('#deletePatientBtn').addEventListener('click', confirmDeletePatient);
   $('#newBtn').addEventListener('click', () => newPatient());
   $('#addPatientBtn').addEventListener('click', () => page.addPatient(root));
-  $('#nextHouseBtn').addEventListener('click', page.newHouse);
   $('#messageNewHouseBtn').addEventListener('click', page.newHouse);
   $('#selectBtn').addEventListener('click', () => onCopy(true));
   $('#output').addEventListener('copy', event => {
@@ -3334,13 +3549,23 @@ return {
     $('#patientTitle').textContent = 'Patient ' + number + (name ? ' · ' + name : '');
     const label = 'Patient ' + number + (name ? ', ' + name : '');
     $('#output').setAttribute('aria-label', label + ' Teams message');
-    $('#copyBtn').setAttribute('aria-label', 'Copy message for ' + label);
+    if(copyTarget !== label){ copyTarget = label; renderCopyButton(); }
     $('#newBtn').setAttribute('aria-label', 'Clear ' + label);
     $('#deletePatientBtn').hidden = !removable;
     $('#deletePatientBtn').setAttribute('aria-label', 'Delete ' + label);
     $('#addPatientBtn').setAttribute('aria-label', 'Add another patient after ' + label);
   },
   focus:focusPatient,
+  // After New house the cursor starts in Patient name, so the keyboard is ready for the first name.
+  // Add another patient still waits for a tap on a field (v8.15).
+  focusName:() => {
+    setCollapsed(false);
+    if(tab !== 'visit') setTab('visit', false);
+    const name = $('#f_name');
+    if(name && name.getClientRects().length) name.focus();
+    else $('#patientTitle').focus({preventScroll:true});
+  },
+  renderCopyButton:() => renderCopyButton(),
   resume:resumePatient,
   offerRestore,
   offerNewShift,
@@ -3600,6 +3825,20 @@ function createPatientPage(){
     }
     return running;
   };
+  // A family name from a typed name: the part before a comma, or the last word, skipping Jr, Sr, II and so on.
+  const familyName = name => {
+    const text = String(name || '').trim();
+    if(text.includes(',')) return text.split(',')[0].trim();
+    const words = text.split(/\s+/).filter(Boolean);
+    while(words.length > 1 && /^(?:jr|sr|ii|iii|iv)\.?$/i.test(words[words.length - 1])) words.pop();
+    return words.length ? words[words.length - 1] : '';
+  };
+  // Houses are numbered in the order they were started and named after their first named patient.
+  const houseLabel = (houseId, houses = page.houseIds()) => {
+    const named = patients.find(p => p.root.dataset.houseId === houseId && p.name());
+    const family = named ? familyName(named.name()) : '';
+    return 'House ' + (houses.indexOf(houseId) + 1) + (family ? ' · ' + family : '');
+  };
   const page = {
     isDeviceDraft:value => sameDraft(value, parsedDraft(appDraftBaseline)),
     dialogHosts:document.querySelector('#dialogHosts'),
@@ -3630,12 +3869,10 @@ function createPatientPage(){
       return labels.length ? ['Patient ' + (i + 1) + (p.name() ? ' · ' + p.name() : '') + ': ' + labels.join(', ')] : [];
     }),
     updateCopyButtons:() => {
-      for(const button of host.querySelectorAll('[data-local-id="copyBtn"]')){
-        button.disabled = !!activeCopy;
-        button.textContent = activeCopy ? 'Copy in progress…' : 'Copy message';
-      }
+      patients.forEach(p => p.renderCopyButton());
       for(const button of host.querySelectorAll('[data-local-id="deletePatientBtn"]')) button.disabled = activeCopy?.root === button.closest('.patient');
     },
+    copyInProgress:() => !!activeCopy,
     beginCopy:root => {
       if(activeCopy || !page.isCurrentShift()) return null;
       activeCopy = {root};
@@ -3964,7 +4201,7 @@ function createPatientPage(){
       if(!patient) return;
       document.querySelector('#patientNavigator').open = false;
       page.showHouse(patient.root.dataset.houseId);
-      document.querySelector('#houseHeading').focus({preventScroll:true});
+      patient.focusName();
     },
     showPatients:(scroll = true) => { page.setView('patients', scroll); page.housePatients().forEach(p => p.resize()); },
     setView:(view, scroll = true) => {
@@ -3984,13 +4221,23 @@ function createPatientPage(){
       if(scroll) window.scrollTo(0, 0);
     },
     hasPatients:() => patients.length > 0,
+    // Collapse all and Expand all appear only for a house with more than one patient. The toolbar's
+    // New house stands in for the one under the message while every patient in the house is collapsed.
+    updateHouseControls:() => {
+      const current = page.housePatients(), toolbar = document.querySelector('#houseToolbar');
+      document.querySelector('#houseCollapseRow').hidden = current.length < 2;
+      if(current.length && current.every(p => p.serialize().collapsed === true)) toolbar.dataset.allCollapsed = '';
+      else delete toolbar.dataset.allCollapsed;
+    },
     updateTitles:() => {
       const houses = page.houseIds();
       const current = page.housePatients();
       const count = current.length;
       patients.forEach((p, i) => p.title(i + 1, count > 1 && p.root.dataset.houseId === activeHouseId));
-      document.querySelector('#houseHeading').textContent = 'House ' + (houses.indexOf(activeHouseId) + 1);
+      const heading = houseLabel(activeHouseId, houses);
+      if(document.querySelector('#houseHeading').textContent !== heading) document.querySelector('#houseHeading').textContent = heading;
       document.querySelector('#houseSummary').textContent = count + (count === 1 ? ' patient' : ' patients') + ' in this house · Only this house is shown.';
+      page.updateHouseControls();
       page.renderHouseNav(current);
       page.renderPatientNavigation();
       page.renderSeenVisits();
@@ -4038,7 +4285,7 @@ function createPatientPage(){
       houses.forEach((id, i) => {
         if(!matches.some(({p}) => p.root.dataset.houseId === id)) return;
         const group = document.createElement('section'); group.className = 'patient-group';
-        const heading = document.createElement('h3'); heading.textContent = 'House ' + (i + 1) + (id === activeHouseId ? ' · Current' : '');
+        const heading = document.createElement('h3'); heading.textContent = houseLabel(id, houses) + (id === activeHouseId ? ' · Current' : '');
         const list = document.createElement('div'); list.className = 'patient-jumps';
         group.append(heading, list); jumps.append(group); groups.set(id, list);
       });
@@ -4070,7 +4317,7 @@ function createPatientPage(){
         if(state.messageStatus === 'changed') reasons.push('Changes not copied');
         if(state.pendingCurrentOffice) reasons.push('Office save pending');
         reasons.push(...runningRapidResults(patientSnapshot(patient)));
-        const house = 'House ' + (houses.indexOf(patient.root.dataset.houseId) + 1);
+        const house = houseLabel(patient.root.dataset.houseId, houses);
         if(reasons.length) items.push({id:patient.root.id, patient, officeId:state.officeId, name:patient.name() || 'Unnamed patient', dob:state.dob, house, number:index + 1, reasons});
         state.pendingCopies.forEach((copy, i) => items.push({id:patient.root.id + '-pending-' + i, patient, officeId:copy.officeId, name:copy.name || 'Unnamed earlier patient', dob:copy.dob, house, earlier:true, reasons:['Office save pending', 'Earlier copied visit; original form unavailable']}));
       }
