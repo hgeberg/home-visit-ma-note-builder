@@ -2,7 +2,7 @@
 // Form editing is retired. Exercise visits and forms saved by earlier releases.
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium,launchOptions}=require('./qa/browser.cjs');
-const {defaultLayout,installSavedLayout,acknowledgeCopyWarning}=require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse}=require('./qa/form-fixtures.cjs');
 const source=fs.readFileSync(path.join(__dirname,'index.html'));
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(source)});
 const results=[],fid=(p,id)=>p.locator('[data-local-id="'+id+'"]');
@@ -28,7 +28,7 @@ async function main(){
   await run('Fixed forms retain copying, conditional history, houses and recovery without editor controls',async p=>{
    await seed(p);await p.locator('[data-choice="abx"][data-v="Yes"]').click();await fid(p,'f_abx_name').fill('SYNTHETIC MEDICINE');await fid(p,'f_abx_when').fill('Last week');await fid(p,'f_overnights').fill('RPP');await fid(p,'copyBtn').click();await acknowledgeCopyWarning(p);await fid(p,'sentBanner').waitFor({state:'visible'});
    assert.match(await p.evaluate(()=>window.copied),/SYNTHETIC MEDICINE, Last week/);
-   await p.locator('#appendPatient').click();await p.locator('#newHouseBtn').click();await noEditor(p);
+   await p.locator('#appendPatient').click();await pressNewHouse(p);await noEditor(p);
    await p.locator('#view-office').click();assert.equal(await p.locator('.office-patient').count(),1);await noEditor(p);
    await flush(p);await p.reload();await p.getByRole('button',{name:'Restore all 3 patients',exact:true}).click();
    assert.equal(await p.locator('.patient').count(),3);assert.equal(await fid(p.locator('.patient').first(),'f_abx_name').inputValue(),'SYNTHETIC MEDICINE');await noEditor(p);

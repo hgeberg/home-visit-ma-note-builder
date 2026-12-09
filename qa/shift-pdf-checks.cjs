@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, pressNewHouse, pressClearShift, showVisit} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run, installed = false) => tests.push({name, run, installed});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
@@ -24,11 +24,11 @@ async function seed(page, name, n = 0) {
 }
 async function settle(page) {
   // Drafts save shortly after typing stops.
-  await page.locator('#clearShiftBtn').focus();
+  await page.locator('#view-seen').focus();
   await page.waitForTimeout(450);
 }
 async function openReview(page) {
-  await page.locator('#clearShiftBtn').click();
+  await pressClearShift(page);
   await page.locator('#clearShiftDialog').waitFor({state:'visible'});
 }
 async function saveFromSeen(page) {
@@ -104,7 +104,7 @@ test('The PDF holds every entered answer, never an answer that no longer applies
   await field(page, 'sentBanner').waitFor({state:'visible'});
 
   // The second patient's answers were changed back, so their old details must not print.
-  await page.locator('#newHouseBtn').click();
+  await pressNewHouse(page);
   await field(page, 'f_name', 1).fill('SYNTHETIC PDF BETA');
   await field(page, 'f_dob', 1).fill('13452010');
   await choose(page, 'abx', 'Yes', 1);
@@ -168,7 +168,7 @@ test('The PDF date and file name come from the days patients were seen, not the 
 
   await page.locator('#view-patients').click();
   await page.clock.setFixedTime(new Date('2026-12-08T10:05:00-05:00'));
-  await page.locator('#newHouseBtn').click();
+  await pressNewHouse(page);
   await seed(page, 'SYNTHETIC TUESDAY', 1);
   await settle(page);
   await page.clock.setFixedTime(new Date('2026-12-09T09:00:00-05:00'));
@@ -210,6 +210,7 @@ test('Clear everything asks first until a saved PDF holds every visit', async pa
 
   // A change after saving asks again, and says why.
   await page.locator('#cancelClearShift').click();
+  await showVisit(page);
   await field(page, 'f_symptoms').fill('SYNTHETIC cough and fever');
   await settle(page);
   await openReview(page);

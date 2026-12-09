@@ -1,7 +1,7 @@
 /* Recent-antibiotics workflow: isolated browser profiles and synthetic history. */
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse} = require('./qa/form-fixtures.cjs');
 const tests=[],test=(name,run)=>tests.push({name,run});
 const patient=(p,n=0)=>p.locator('.patient').nth(n);
 const field=(p,id,n=0)=>patient(p,n).locator('[data-local-id="'+id+'"]');
@@ -49,7 +49,7 @@ test('Custom antibiotic text and dates copy exactly; missing Yes details prompt 
 test('Antibiotic histories remain separate across patients, houses and draft recovery',async p=>{
   await seed(p);await choice(p,'Yes').click();await field(p,'f_abx_name').fill('Amoxicillin');await field(p,'f_abx_when').fill('Last month');
   await p.locator('#appendPatient').click();await seed(p,1);await choice(p,'No',1).click();
-  await p.locator('#newHouseBtn').click();await seed(p,2);await choice(p,'Yes',2).click();await field(p,'f_abx_name',2).fill('Cephalexin');await field(p,'f_abx_when',2).fill('Last week');
+  await pressNewHouse(p);await seed(p,2);await choice(p,'Yes',2).click();await field(p,'f_abx_name',2).fill('Cephalexin');await field(p,'f_abx_when',2).fill('Last week');
   await p.reload();await restore(p);assert.match(await output(p,2),/Cephalexin/);assert.doesNotMatch(await output(p,2),/Amoxicillin/);
   await p.locator('#patientNavSummary').click();await p.locator('#patientJumps').getByRole('button',{name:'1. SYNTHETIC ANTIBIOTIC 0',exact:true}).click();
   assert.match(await output(p),/Amoxicillin/);assert.doesNotMatch(await output(p),/Cephalexin/);

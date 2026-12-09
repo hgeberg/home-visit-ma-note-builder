@@ -6,7 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./form-fixtures.cjs');
 
 const root = path.resolve(__dirname, '..');
 const draftKey = 'hvnb_current_app_draft';
@@ -74,7 +74,7 @@ for (const installed of [false, true]) {
     const copiedMessage = await field(page, 'output').inputValue();
     await field(page, 'tab-check').click();
     await field(page, 'f_k_confirm').check();
-    await page.locator('#newHouseBtn').click();
+    await pressNewHouse(page);
     await seed(page, 'SYNTHETIC UNFINISHED HOUSE', 1);
     await checkpoint(page);
     const before = await saved(page);
@@ -86,10 +86,10 @@ for (const installed of [false, true]) {
     await reopened.goto(url);
     assert.equal(await reopened.evaluate(key => sessionStorage.getItem(key), sessionKey), null);
     await restore(reopened);
-    assert.equal(await reopened.locator('#houseHeading').innerText(), 'House 2');
+    assert.match(await reopened.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
     assert.equal(await field(reopened, 'f_name', 1).inputValue(), 'SYNTHETIC UNFINISHED HOUSE');
     const linked = await openSavedVisit(reopened, 'SYNTHETIC PERSISTED VISIT');
-    assert.equal(await reopened.locator('#houseHeading').innerText(), 'House 1');
+    assert.match(await reopened.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
     assert.equal(await linked.locator('[data-local-id="f_symptoms"]').inputValue(), 'SYNTHETIC sore throat and cough');
     assert.equal(await linked.locator('[data-local-id="f_temp"]').inputValue(), '99.4');
     assert.equal(await linked.locator('[data-local-id="f_notes"]').inputValue(), 'SYNTHETIC complete visit notes\nSecond line retained');
@@ -349,7 +349,7 @@ test('Clear shift removes complete saved visits and persistent recovery from all
   const second = await context.newPage();
   await second.goto(url);
   await restore(second);
-  await second.locator('#clearShiftBtn').click();
+  await pressClearShift(second);
   await second.locator('#confirmClearShift').click();
   await answerClearQuestion(second);
   await page.waitForFunction(() => document.querySelector('[data-local-id="f_name"]').value === '');

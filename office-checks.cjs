@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, pressNewHouse} = require('./qa/form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
 const local = (root, id) => root.locator(`[data-local-id="${id}"]`);
@@ -95,7 +95,7 @@ test('Open visit page retains exact identity across houses, duplicate names, Off
   await local(first, 'tab-check').click();
   await local(first, 'f_k_confirm').check();
   await local(first, 'collapseBtn').click();
-  await page.locator('#newHouseBtn').click();
+  await pressNewHouse(page);
   await fillPatient(patient(page, 1), 'TEST DUPLICATE NAME', 'RPP');
   await local(patient(page, 1), 'f_notes').fill('SECOND HOUSE VISIT');
   await copyPatient(page, patient(page, 1), 2);
@@ -110,7 +110,7 @@ test('Open visit page retains exact identity across houses, duplicate names, Off
   await showOffice(page);
   await cards(page).filter({hasText:'TEST RENAMED OFFICE ENTRY'}).getByRole('button', {name:'Edit saved entry', exact:true}).click();
   await page.getByRole('button', {name:'Open visit page', exact:true}).click();
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 1');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
   assert.equal(await local(patient(page), 'panel-visit').isVisible(), true);
   assert.equal(await local(patient(page), 'f_notes').inputValue(), 'FIRST HOUSE VISIT');
   assert.equal(await local(patient(page), 'f_k_confirm').isChecked(), true);

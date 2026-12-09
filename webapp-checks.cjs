@@ -1,7 +1,7 @@
 /* Installed-app recovery uses synthetic data in disposable Chrome profiles. */
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./qa/form-fixtures.cjs');
 const backupKey='hvnb_current_app_draft',tests=[],test=(name,run,offline=false)=>tests.push({name,run,offline});
 const patient=(p,n=0)=>p.locator('.patient').nth(n);
 const field=(p,id,n=0)=>patient(p,n).locator('[data-local-id="'+id+'"]');
@@ -27,11 +27,11 @@ test('Closing all app pages retains houses, notes, checklists and Office for reo
  await seed(p);await field(p,'f_overnights').fill('RPP');await copy(p);
  await field(p,'tab-check').click();await field(p,'f_k_confirm').check();
  await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC APP BETA',1);
- await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC APP GAMMA',2);await flush(p);
+ await pressNewHouse(p);await seed(p,'SYNTHETIC APP GAMMA',2);await flush(p);
  const before=await backup(p);assert.equal(before.patients.length,3);await p.close();
  const q=await c.newPage();await q.goto(url);assert.equal(await q.evaluate(()=>sessionStorage.getItem('hvnb_current_draft')),null);
  assert.match(await q.locator('dialog[open]').innerText(),/saved on this device/);assert.equal((await backup(q)).patients.length,3);await restore(q);
- assert.equal(await q.locator('#houseHeading').innerText(),'House 2');assert.equal(await q.locator('.patient:visible').count(),1);assert.equal(await field(q,'f_name',2).inputValue(),'SYNTHETIC APP GAMMA');
+ assert.match(await q.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);assert.equal(await q.locator('.patient:visible').count(),1);assert.equal(await field(q,'f_name',2).inputValue(),'SYNTHETIC APP GAMMA');
  assert.equal(await field(q,'f_k_confirm').isChecked(),true);assert.equal(await field(q,'f_symptoms',1).inputValue(),'SYNTHETIC APP BETA symptoms');
  assert.equal(await q.locator('#patientNavigator').evaluate(el=>el.open),false);
  await q.locator('#view-office').click();assert.equal(await q.locator('.office-patient').count(),1);assert.match(await q.locator('#officeContent').innerText(),/SYNTHETIC APP ALPHA/);
@@ -62,14 +62,14 @@ test('Clear shift removes durable recovery across app windows and blocks a pendi
  await seed(p);await field(p,'f_overnights').fill('RPP');await flush(p);
  const q=await c.newPage();await q.goto(url);await restore(q);
  await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>window.finishCopy=resolve)}}));await field(p,'copyBtn').click();await acknowledgeCopyWarning(p);await p.waitForFunction(()=>typeof finishCopy==='function');
- await q.locator('#clearShiftBtn').click();await q.locator('#confirmClearShift').click();await answerClearQuestion(q);await p.waitForFunction(()=>document.querySelector('[data-local-id="f_name"]').value==='');await p.evaluate(()=>window.finishCopy());
+ await pressClearShift(q);await q.locator('#confirmClearShift').click();await answerClearQuestion(q);await p.waitForFunction(()=>document.querySelector('[data-local-id="f_name"]').value==='');await p.evaluate(()=>window.finishCopy());
  assert.equal(await backup(q),null);assert.equal(await backup(p),null);await p.close();await q.close();
  const r=await c.newPage();await r.goto(url);assert.equal(await r.getByRole('button',{name:/^Restore/}).count(),0);assert.equal(await field(r,'f_name').inputValue(),'');assert.deepEqual(await r.evaluate(()=>JSON.parse(localStorage.getItem('hvnb_current_office')||'[]')),[]);
 });
 
 test('A failed durable deletion stays visible until Retry removes the recovery copy',async p=>{
  await seed(p);await flush(p);await p.evaluate(key=>{window.blockRecoveryDelete=true;const old=Storage.prototype.removeItem;Storage.prototype.removeItem=function(k){if(this===localStorage&&k===key&&window.blockRecoveryDelete)throw Error('Synthetic durable deletion failure');return old.call(this,k);};},backupKey);
- await p.locator('#clearShiftBtn').click();await p.locator('#confirmClearShift').click();await answerClearQuestion(p);assert.equal(await p.locator('#shiftClearWarning').isVisible(),true);assert.notEqual(await backup(p),null);
+ await pressClearShift(p);await p.locator('#confirmClearShift').click();await answerClearQuestion(p);assert.equal(await p.locator('#shiftClearWarning').isVisible(),true);assert.notEqual(await backup(p),null);
  await p.evaluate(()=>window.blockRecoveryDelete=false);await p.locator('#retryShiftClear').click();assert.equal(await p.locator('#shiftClearWarning').isVisible(),false);assert.equal(await backup(p),null);
 });
 

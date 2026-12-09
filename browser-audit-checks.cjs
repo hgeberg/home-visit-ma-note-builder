@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, pressClearShift} = require('./qa/form-fixtures.cjs');
 
 const checks = [];
 const pass = name => { checks.push(name); console.log(`PASS ${name}`); };
@@ -138,7 +138,7 @@ const pass = name => { checks.push(name); console.log(`PASS ${name}`); };
     await field('tab-visit').click();
     pass('Patient keyboard tabs stay separate from Office navigation with no layout editor');
 
-    await page.locator('#clearShiftBtn').click();
+    await pressClearShift(page);
     await second.locator('[data-local-id="newBtn"]').evaluate(button=>button.click());
     assert.equal(await modal.count(),0);
     await page.locator('#clearShiftDialog').getByRole('button',{name:'Cancel',exact:true}).click();

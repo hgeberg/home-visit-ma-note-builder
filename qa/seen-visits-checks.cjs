@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run, installed = false) => tests.push({name, run, installed});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
@@ -45,7 +45,7 @@ test('All entered visits appear automatically, with or without tests, and blank 
   await page.locator('#view-patients').click();
   await seed(page, 'SYNTHETIC NO LABS');
   await copy(page);
-  await page.locator('#newHouseBtn').click();
+  await pressNewHouse(page);
   await seed(page, 'SYNTHETIC OVERNIGHTS', 1);
   await field(page, 'f_overnights', 1).fill('RPP'); await copy(page, 1);
   await page.locator('#appendPatient').click();
@@ -58,7 +58,7 @@ test('All entered visits appear automatically, with or without tests, and blank 
   assert.equal(await page.locator('#officeSection').isVisible(), false);
   assert.equal(await page.locator('#patients').isVisible(), false);
   await entry(page, 'SYNTHETIC NO LABS').getByRole('button').click();
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 1');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
   assert.equal(await field(page, 'f_height_in').inputValue(), '10.5');
 });
 
@@ -123,7 +123,7 @@ for (const installed of [false, true]) {
 }
 
 test('Start fresh archives all current houses without copying and repeated reopening keeps one entry per visit', async (page, context, url) => {
-  await seed(page, 'SYNTHETIC FIRST HOUSE');await page.locator('#newHouseBtn').click();await seed(page, 'SYNTHETIC SECOND HOUSE', 1);
+  await seed(page, 'SYNTHETIC FIRST HOUSE');await pressNewHouse(page);await seed(page, 'SYNTHETIC SECOND HOUSE', 1);
   await checkpoint(page);await page.close();
   const next = await context.newPage();await next.goto(url);await next.getByRole('button', {name:'Start fresh', exact:true}).click();
   await showSeen(next);assert.equal(await history(next).count(), 2);
@@ -182,7 +182,7 @@ test('History uses the persistent-write warning and recovers newer no-test archi
 test('Clear shift removes active and archived visits from this section and both recovery copies', async page => {
   await seed(page, 'SYNTHETIC OLD HISTORY');await clear(page);await seed(page, 'SYNTHETIC CURRENT HISTORY');await showSeen(page);
   assert.equal(await history(page).count(), 2);
-  await page.locator('#clearShiftBtn').click();await page.locator('#confirmClearShift').click();
+  await pressClearShift(page);await page.locator('#confirmClearShift').click();
   await answerClearQuestion(page);
   await showSeen(page);assert.equal(await history(page).count(), 0);
   assert.equal(await draft(page), null);
@@ -194,7 +194,7 @@ test('Visit, Patients Seen and Office keyboard navigation keeps one Office actio
   assert.deepEqual(await page.locator('.workspace-tabs [role="tab"]').allTextContents(), ['Visit', 'Patients Seen', 'Office']);
   assert.equal(await page.locator('.patient [data-local-id="tab-office"], .patient [data-local-id="badge-office"]').count(), 0);
   assert.equal(await patient(page).locator('.tabs [role="tab"]').count(), 2);
-  assert.equal(await field(page, 'tab-visit').innerText(), 'Visit');
+  assert.equal(await field(page, 'tab-visit').innerText(), 'Form');
   assert.match(await field(page, 'tab-check').innerText(), /^Checklist\b/);
   await page.locator('#view-patients').focus();await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#view-seen').getAttribute('aria-selected'), 'true');

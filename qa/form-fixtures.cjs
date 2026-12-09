@@ -41,4 +41,23 @@ async function answerClearQuestion(page){
   if(await question.isVisible()) await question.locator('#unsavedClear').click();
 }
 
-module.exports = {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion};
+// From v9.6.0 Clear shift sits in Patients Seen, so checks open that view before pressing it. After a
+// confirmed clear the app returns to Visit by itself; after Cancel, `showVisit` goes back to the forms.
+async function pressClearShift(page){
+  if(await page.locator('#view-seen').getAttribute('aria-selected') !== 'true') await page.locator('#view-seen').click();
+  await page.locator('#clearShiftBtn').click();
+}
+async function showVisit(page){
+  if(await page.locator('#view-patients').getAttribute('aria-selected') !== 'true') await page.locator('#view-patients').click();
+}
+
+// New house shows once per screen from v9.6.0: under the Teams message on wider screens, in the bottom
+// bar on phones, and in the house toolbar while every patient in the house is collapsed.
+function newHouseButton(page){
+  return page.locator('[data-local-id="messageNewHouseBtn"]:visible, #phoneNewHouseBtn:visible, #newHouseBtn:visible').first();
+}
+async function pressNewHouse(page){
+  await newHouseButton(page).click();
+}
+
+module.exports = {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion, pressClearShift, showVisit, newHouseButton, pressNewHouse};

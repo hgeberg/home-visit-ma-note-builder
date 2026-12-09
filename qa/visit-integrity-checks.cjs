@@ -122,6 +122,7 @@ function app(local = new MemoryStorage(), session = new MemoryStorage()){
         officeIncomplete:() => office.filter(entry => entry.completed !== true).map(entry => ({id:entry.id, name:entry.name})),
         hasPendingOffice:() => false,
         keepPendingOffice(){ return () => {}; }, renderOffice(){}, renderSaveState(){}, title(){}, collapse(){}, resize(){},
+        renderCopyButton(){}, focusName(){},
         showVisit(){ this.visitShown = true; },
         focus(){ this.focused = true; },
         destroy(){ this.destroyed = true; },

@@ -1,7 +1,7 @@
 /* House navigation: isolated Chrome contexts with synthetic patients only. */
 const fs = require('node:fs'), http = require('node:http'), assert = require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./qa/form-fixtures.cjs');
 const tests = [], test = (name, run) => tests.push({name, run});
 const patient = (p, n=0) => p.locator('.patient').nth(n);
 const field = (p, id, n=0) => patient(p,n).locator('[data-local-id="'+id+'"]');
@@ -40,7 +40,7 @@ test('Patient list starts collapsed; adding patients waits for a field tap befor
   await field(p,'addPatientBtn',1).click();
   assert.equal(await p.evaluate(()=>document.activeElement.matches('input,textarea,[contenteditable="true"]')),false);
   assert.equal(await visibleCount(p),3);
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 1');
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
   assert.equal(await field(p,'f_name',2).inputValue(),'');
   assert.equal(await field(p,'f_name').inputValue(),'SYNTHETIC ALPHA');
   assert.equal(new Set(await p.locator('.patient').evaluateAll(els=>els.map(el=>el.dataset.houseId))).size,1);
@@ -48,11 +48,12 @@ test('Patient list starts collapsed; adding patients waits for a field tap befor
 
 test('New house opens a blank page and history reopens the correct house and patient',async p=>{
   await seed(p,'SYNTHETIC ALPHA');await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC BETA',1);
-  await field(p,'nextHouseBtn',1).click();
+  await pressNewHouse(p);
   assert.equal(await p.evaluate(()=>scrollY),0);
-  assert.equal(await p.evaluate(()=>document.activeElement.id),'houseHeading');
+  // The cursor starts in the new house's Patient name (v9.6.0).
+  assert.equal(await field(p,'f_name',2).evaluate(el=>el===document.activeElement),true);
   assert.equal(await visibleCount(p),1);assert.equal(await patient(p).isVisible(),false);
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 2');
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await field(p,'f_name',2).inputValue(),'');
   await seed(p,'SYNTHETIC GAMMA',2);
   await openPatient(p,'2. SYNTHETIC BETA');
@@ -61,29 +62,29 @@ test('New house opens a blank page and history reopens the correct house and pat
   assert.equal(await field(p,'f_symptoms',1).inputValue(),'SYNTHETIC BETA symptoms');
   assert.equal(await p.locator('#patientNavigator').evaluate(el=>el.open),false);
   await openPatient(p,'3. SYNTHETIC GAMMA');
-  assert.equal(await visibleCount(p),1);assert.equal(await p.locator('#houseHeading').innerText(),'House 2');
+  assert.equal(await visibleCount(p),1);assert.match(await p.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await field(p,'f_symptoms',2).inputValue(),'SYNTHETIC GAMMA symptoms');
 });
 
 test('Adding patients to an earlier house does not append them to the latest house',async p=>{
-  await seed(p,'SYNTHETIC ALPHA');await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC GAMMA',1);
+  await seed(p,'SYNTHETIC ALPHA');await pressNewHouse(p);await seed(p,'SYNTHETIC GAMMA',1);
   await openPatient(p,'1. SYNTHETIC ALPHA');await p.locator('#appendPatient').click();
   await seed(p,'SYNTHETIC BETA',1);
   assert.equal(await visibleCount(p),2);
   assert.equal(await patient(p,2).isVisible(),false);
-  await p.locator('#newHouseBtn').click();
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 3');
+  await pressNewHouse(p);
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 3(?: · |$)/);
   assert.equal(await visibleCount(p),1);
   await openPatient(p,'3. SYNTHETIC GAMMA');assert.equal(await visibleCount(p),1);
 });
 
 test('Reload restores house grouping, active house, checklists and drafts with history collapsed',async p=>{
   await seed(p,'SYNTHETIC ALPHA');await field(p,'tab-check').click();await field(p,'f_k_confirm').check();
-  await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC BETA',1);
+  await pressNewHouse(p);await seed(p,'SYNTHETIC BETA',1);
   await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC GAMMA',2);
   await p.reload();await restore(p);
   assert.equal(await visibleCount(p),2);assert.equal(await patient(p).isVisible(),false);
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 2');
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await p.locator('#patientNavigator').evaluate(el=>el.open),false);
   assert.equal(await field(p,'f_name',2).inputValue(),'SYNTHETIC GAMMA');
   const saved = await draft(p);assert.equal(saved.patients[1].houseId,saved.patients[2].houseId);
@@ -102,7 +103,7 @@ test('Pre-update multi-patient drafts restore together without losing any inputs
     ]}));
   });
   await q.goto(url);await restore(q);
-  assert.equal(await visibleCount(q),2);assert.equal(await q.locator('#houseHeading').innerText(),'House 1');
+  assert.equal(await visibleCount(q),2);assert.match(await q.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
   assert.equal(await field(q,'f_symptoms').inputValue(),'Legacy symptoms A');
   assert.equal(await field(q,'f_symptoms',1).inputValue(),'Legacy symptoms B');
   assert.equal(await field(q,'patientBody',1).isVisible(),false);
@@ -110,9 +111,9 @@ test('Pre-update multi-patient drafts restore together without losing any inputs
 });
 
 test('An empty new house survives reload and incomplete house metadata falls back safely',async(p,c,url)=>{
-  await seed(p,'SYNTHETIC ALPHA');await p.locator('#newHouseBtn').click();
+  await seed(p,'SYNTHETIC ALPHA');await pressNewHouse(p);
   await p.reload();await restore(p);
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 2');assert.equal(await visibleCount(p),1);
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);assert.equal(await visibleCount(p),1);
   assert.equal(await field(p,'f_name',1).inputValue(),'');
   const saved=await draft(p);saved.activeHouseId='missing-house';
   saved.patients[0].houseId='invalid-house <script>';delete saved.patients[1].houseId;
@@ -124,7 +125,7 @@ test('An empty new house survives reload and incomplete house metadata falls bac
     localStorage.setItem('hvnb_current_app_draft',raw);
   },saved);
   await q.goto(url);await restore(q);
-  assert.equal(await q.locator('#houseHeading').innerText(),'House 1');assert.equal(await visibleCount(q),2);
+  assert.match(await q.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);assert.equal(await visibleCount(q),2);
   assert.equal(await field(q,'f_name').inputValue(),'SYNTHETIC ALPHA');
 });
 
@@ -132,48 +133,52 @@ test('A pending copy stays with its original patient when moving to another hous
   await seed(p,'SYNTHETIC ALPHA');await field(p,'f_overnights').fill('RPP');
   await p.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>new Promise(resolve=>window.finishCopy=resolve)}}));
   await field(p,'copyBtn').click();await acknowledgeCopyWarning(p);await p.waitForFunction(()=>typeof window.finishCopy==='function');
-  await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC BETA',1);
+  await pressNewHouse(p);await seed(p,'SYNTHETIC BETA',1);
   await p.evaluate(()=>window.finishCopy());
   await p.waitForFunction(()=>JSON.parse(localStorage.getItem('hvnb_current_office')||'[]').length===1);
   const entries=await p.evaluate(()=>JSON.parse(localStorage.getItem('hvnb_current_office')));
   assert.equal(entries[0].name,'SYNTHETIC ALPHA');
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 2');
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await visibleCount(p),1);assert.equal(await field(p,'f_name',1).inputValue(),'SYNTHETIC BETA');
   await openPatient(p,'1. SYNTHETIC ALPHA');assert.match(await field(p,'saveState').innerText(),/Message copied.*Office saved/);
 });
 
 test('Office keeps copied patients from every house and returns to the selected house',async p=>{
   await seed(p,'SYNTHETIC ALPHA');await field(p,'f_overnights').fill('RPP');await copy(p);
-  await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC BETA',1);await field(p,'f_overnights',1).fill('Urine culture');await copy(p,1);
+  await pressNewHouse(p);await seed(p,'SYNTHETIC BETA',1);await field(p,'f_overnights',1).fill('Urine culture');await copy(p,1);
   await p.locator('#view-office').click();
   assert.equal(await p.locator('#houseToolbar').isVisible(),false);
   assert.equal(await p.locator('.office-patient').count(),2);
   assert.match(await p.locator('#officeContent').innerText(),/SYNTHETIC ALPHA/);
   assert.match(await p.locator('#officeContent').innerText(),/SYNTHETIC BETA/);
   await p.locator('#view-patients').click();
-  assert.equal(await p.locator('#houseHeading').innerText(),'House 2');assert.equal(await visibleCount(p),1);
+  assert.match(await p.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);assert.equal(await visibleCount(p),1);
   assert.equal(await field(p,'f_name',1).inputValue(),'SYNTHETIC BETA');
 });
 
 test('Collapse controls affect the current house and opening history expands its chosen patient',async p=>{
-  await seed(p,'SYNTHETIC ALPHA');await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC BETA',1);
+  await seed(p,'SYNTHETIC ALPHA');await pressNewHouse(p);await seed(p,'SYNTHETIC BETA',1);
+  // Collapse all and Expand all appear only once the house has more than one patient (v9.6.0).
+  assert.equal(await p.locator('#collapsePatients').isVisible(),false);
+  await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC GAMMA',2);
   await p.locator('#collapsePatients').click();
   assert.equal(await field(p,'patientBody',1).isVisible(),false);
+  assert.equal(await field(p,'patientBody',2).isVisible(),false);
   assert.equal(await field(p,'patientBody').getAttribute('hidden'),null);
   await openPatient(p,'2. SYNTHETIC BETA');assert.equal(await field(p,'patientBody',1).isVisible(),true);
   await openPatient(p,'1. SYNTHETIC ALPHA');assert.equal(await field(p,'patientBody').isVisible(),true);
 });
 
 test('Clear shift removes every house and starts one blank page with history collapsed',async(p,c,url)=>{
-  await seed(p,'SYNTHETIC ALPHA');await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC BETA',1);
+  await seed(p,'SYNTHETIC ALPHA');await pressNewHouse(p);await seed(p,'SYNTHETIC BETA',1);
   const q=await c.newPage();await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();await seed(q,'SYNTHETIC OTHER TAB');
   await p.locator('#patientNavSummary').click();
-  await p.locator('#clearShiftBtn').click();await p.locator('#confirmClearShift').click();
+  await pressClearShift(p);await p.locator('#confirmClearShift').click();
   await answerClearQuestion(p);
   await q.waitForFunction(()=>document.querySelector('[data-local-id="f_name"]').value==='');
   for(const page of [p,q]){
     assert.equal(await page.locator('.patient').count(),1);assert.equal(await visibleCount(page),1);
-    assert.equal(await page.locator('#houseHeading').innerText(),'House 1');
+    assert.match(await page.locator('#houseHeading').innerText(),/^House 1(?: · |$)/);
     assert.equal(await field(page,'f_name').inputValue(),'');
     assert.equal(await page.locator('#patientNavigator').evaluate(el=>el.open),false);
     assert.equal(await page.locator('#patientJumps button').count(),1);
@@ -183,7 +188,7 @@ test('Clear shift removes every house and starts one blank page with history col
 
 test('House navigation and expanded history fit phone and desktop widths',async p=>{
   await seed(p,'SYNTHETIC '+ 'LONGNAME'.repeat(10));await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC BETA',1);
-  await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC GAMMA',2);
+  await pressNewHouse(p);await seed(p,'SYNTHETIC GAMMA',2);
   fs.mkdirSync('qa/houses',{recursive:true});
   for(const width of [320,390,1280]){
     await p.setViewportSize({width,height:1000});
@@ -218,7 +223,7 @@ test('Delete patient: cancel or delete one entered visit on a phone, preserving 
   assert.deepEqual((await draft(p)).patients,[survivor]);
   await p.locator('#view-seen').click();
   assert.equal(await p.locator('.seen-visit').count(),1);assert.doesNotMatch(await p.locator('#seenList').innerText(),/CANCELED/);
-  await p.locator('#clearShiftBtn').click();assert.doesNotMatch(await p.locator('#shiftReviewList').innerText(),/CANCELED/);await p.locator('#cancelClearShift').click();
+  await pressClearShift(p);assert.doesNotMatch(await p.locator('#shiftReviewList').innerText(),/CANCELED/);await p.locator('#cancelClearShift').click();
   await p.reload();await restore(p);
   assert.equal(await visibleCount(p),1);assert.equal(await field(p,'f_name').inputValue(),'SYNTHETIC SURVIVOR');
   assert.equal(await field(p,'f_k_confirm').isChecked(),true);
@@ -229,7 +234,7 @@ test('Delete patient: stable visit identity handles duplicate names, collapsed c
   await seed(p,'SYNTHETIC SAME NAME');await field(p,'f_notes').fill('Keep first');
   await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC SAME NAME',1);await field(p,'f_notes',1).fill('Remove second');
   await p.locator('#appendPatient').click();await seed(p,'SYNTHETIC THIRD',2);
-  await p.locator('#newHouseBtn').click();await seed(p,'SYNTHETIC OTHER HOUSE',3);
+  await pressNewHouse(p);await seed(p,'SYNTHETIC OTHER HOUSE',3);
   assert.equal(await field(p,'deletePatientBtn',3).isVisible(),false);
   await openPatient(p,'2. SYNTHETIC SAME NAME');await field(p,'collapseBtn',1).click();await flush(p);
   const before=await deviceDraft(p);

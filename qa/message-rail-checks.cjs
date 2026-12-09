@@ -5,6 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const {chromium, launchOptions} = require('./browser.cjs');
+const {pressNewHouse} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const checks = [];
 const test = (name, run, options = {}) => checks.push({ name, run, ...options });
@@ -163,7 +164,7 @@ test('Phone house patient navigation stays reachable while scrolling and with th
     assert.equal(await houseNav(page).isVisible(), true);
   }
   await page.locator('#phoneNewHouseBtn').click();
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 2');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await houseNav(page).isVisible(), false, 'a new house has no jump list until another patient is added');
   await page.locator('#appendPatient').click();
   assert.deepEqual((await houseNav(page).getByRole('button').allTextContents()).map(label => label.trim()), ['Patient 3', 'Patient 4']);
@@ -218,7 +219,7 @@ test('Patient previews remain separate through adding, collapsing and changing h
   await local(page, 'collapseBtn', 1).click();
   await rail(page, 1).waitFor({ state:'visible' });
   assert.equal(await rail(page, 1).isVisible(), true);
-  await local(page, 'nextHouseBtn', 1).click();
+  await pressNewHouse(page);
   assert.equal(await rail(page).isVisible(), false);
   assert.equal(await rail(page, 1).isVisible(), false);
   await rail(page, 2).waitFor({ state:'visible' });
@@ -242,11 +243,11 @@ test('Message New house remains reachable through the last page position and pre
     }
   }
   await local(page, 'messageNewHouseBtn', 1).click();
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 2');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await page.locator('.patient:visible').count(), 1);
   assert.equal(await local(page, 'f_name', 2).inputValue(), '');
   assert.equal(await local(page, 'output', 2).inputValue(), '');
-  assert.equal(await page.evaluate(() => document.activeElement.id), 'houseHeading');
+  assert.equal(await local(page, 'f_name', 2).evaluate(el => el === document.activeElement), true);
   await page.locator('#patientNavSummary').click();
   await page.locator('#patientJumps').getByRole('button', { name:'1. SYNTHETIC FIRST HOUSE', exact:true }).click();
   assert.equal(await page.locator('.patient:visible').count(), 2);
@@ -275,7 +276,7 @@ test('Phone New house stays fixed while scrolling, clears the footer and follows
     await page.locator('#view-patients').click();assert.equal(await button.isVisible(), true);
   }
   await button.click();
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 2');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await local(page, 'f_name', 1).inputValue(), '');
   assert.equal(await local(page, 'f_name').inputValue(), 'SYNTHETIC PHONE HOUSE');
 });
@@ -310,7 +311,7 @@ test('Phone New house and Undo remain reachable together after clearing a patien
     await local(page, 'tab-check').click();assert.equal(await local(page, 'f_k_confirm').isChecked(), true);await local(page, 'tab-visit').click();
   }
   await page.locator('#phoneNewHouseBtn').click();
-  assert.equal(await page.locator('#houseHeading').innerText(), 'House 2');
+  assert.match(await page.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
   assert.equal(await local(page, 'f_name', 1).inputValue(), '');
 });
 
@@ -339,7 +340,7 @@ test('Phone New house cannot bypass an unread saved draft and becomes usable aft
   await page.locator('#retryDraftRead').click();
   await page.getByRole('button', {name:'Restore this visit', exact:true}).click();
   assert.equal(await local(page, 'f_name').inputValue(), 'SYNTHETIC UNREAD PHONE DRAFT');
-  await button.click();assert.equal(await page.locator('#houseHeading').innerText(), 'House 2');
+  await button.click();assert.match(await page.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
 });
 
 test('Keyboard resize and visual viewport panning keep the preview and copy controls visible', async page => {
