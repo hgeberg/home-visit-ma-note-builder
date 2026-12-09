@@ -60,4 +60,20 @@ async function pressNewHouse(page){
   await newHouseButton(page).click();
 }
 
-module.exports = {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion, pressClearShift, showVisit, newHouseButton, pressNewHouse};
+// From v9.7.0 a same-day reload in the only open window restores the shift by itself. Another open
+// window, an earlier day's shift or two different saved copies still ask. `restoreShift` presses Restore
+// when the question shows, and otherwise waits until the shift is back.
+async function restoreShift(page, {timeout = 15000} = {}){
+  const question = page.locator('#dialogHosts dialog[open]').getByRole('button', {name:/^Restore (this visit|all)/});
+  const restored = page.locator('#shiftStatus').filter({hasText:/^Restored your shift/});
+  await question.or(restored).first().waitFor({timeout});
+  if(await question.count()) await question.first().click();
+}
+// A browser that cannot reach its other windows (no BroadcastChannel) asks before every restore, as
+// all versions before v9.7.0 did. Checks about the question itself, such as Start fresh after a
+// same-day reload, apply this to a page or a whole browser context before it opens the app.
+async function askBeforeRestoring(target){
+  await target.addInitScript(() => { delete window.BroadcastChannel; });
+}
+
+module.exports = {defaultLayout, installSavedLayout, acknowledgeCopyWarning, answerClearQuestion, pressClearShift, showVisit, newHouseButton, pressNewHouse, restoreShift, askBeforeRestoring};

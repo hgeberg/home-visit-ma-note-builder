@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.6.0">
+<meta name="note-builder-version" content="v9.7.0">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -105,11 +105,16 @@ a{color:var(--accent-text)}
 .seen-actions{display:flex;flex-wrap:wrap;gap:8px}
 .seen-actions .btn{flex:1 1 200px}
 .seen-section h2{margin:0;font-size:21px}
-.seen-list{display:grid;gap:10px;margin-top:14px}
-.seen-visit{display:grid;gap:8px;padding:14px 16px;margin:0;min-width:0;overflow-wrap:anywhere}
+.seen-list{display:grid;gap:8px;margin-top:14px}
+/* One short row per visit: name, age, DOB, house and time, with tags for what still matters. */
+.seen-visit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:10px 14px;margin:0;min-width:0;overflow-wrap:anywhere}
+.seen-main{display:grid;gap:5px;min-width:0}
+.seen-list>.card{margin:0}
 .seen-visit h3,.seen-visit p{margin:0}
 .seen-visit h3{font-size:16px}
-.seen-visit .btn{justify-self:start}
+.seen-meta{color:var(--muted)}
+.seen-visit .btn{justify-self:end}
+@media(max-width:420px){.seen-visit{grid-template-columns:minmax(0,1fr)}.seen-visit .btn{justify-self:start}}
 .height-inputs{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 dialog.sheet{border:1px solid var(--line);margin:auto;width:calc(100% - 24px);max-width:560px}
 dialog.sheet::backdrop{background:var(--scrim)}
@@ -165,6 +170,7 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .progress-label{font-size:12px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--chip);border:1px solid var(--chip-line);color:var(--chip-ink)}
 .progress-label.warn{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn)}
 .progress-label.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.progress-label.pos{background:var(--danger-soft);border-color:var(--danger-line);color:var(--danger)}
 .shift-review-list{list-style:none;display:grid;gap:8px;margin:10px 0;padding:0;max-height:min(38vh,300px);overflow:auto}
 .shift-review-list .btn{display:grid;gap:6px;width:100%;text-align:left;overflow-wrap:anywhere}
 #shiftReviewSummary{font-weight:650}
@@ -338,10 +344,14 @@ textarea.inp{min-height:84px;resize:vertical}
   .visit-workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,30vw,350px);align-items:start;gap:24px}
   .message-rail{
     position:sticky;top:calc(var(--visit-sticky-height) + var(--message-viewport-top,0px) + 12px + env(safe-area-inset-top,0px));
-    max-height:min(var(--message-room,100dvh),calc(var(--message-viewport-height,100dvh) - var(--visit-sticky-height) - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+    --message-rail-max:min(var(--message-room,100dvh),calc(var(--message-viewport-height,100dvh) - var(--visit-sticky-height) - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+    max-height:var(--message-rail-max);
     display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;
   }
-  .message-card{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;margin:0;overflow:hidden}
+  /* The message shrinks first when the panel is short, but never below its smallest readable size
+     (--message-floor, measured by updateMessageViewport) while the copy buttons still fit. Still to do
+     and When you post then continue below the buttons, inside the panel's own scroll. */
+  .message-card{display:flex;flex-direction:column;flex:0 1 auto;min-height:max(0px,min(var(--message-floor,0px),calc(var(--message-rail-max) - var(--message-actions,0px))));margin:0;overflow:hidden}
   .message-card>.sec-title,.message-card>.tagline,.message-hint,.message-rail>.actions{flex:none}
   .message-card>.tagline{max-height:80px;overflow:auto}
   .message-rail .out-wrap{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
@@ -350,8 +360,11 @@ textarea.inp{min-height:84px;resize:vertical}
   .message-rail [data-local-id="copyBtn"]{grid-column:1/-1;grid-row:1}
   .message-rail .message-new-house{display:block;grid-column:1/-1}
   .message-rail .actions .btn{font-size:14px}
-  .message-rail>.post-checks{flex:none}
-  :root[data-message-compact] .post-checks .small{display:none}
+  .message-rail>.post-checks,.message-rail>.todo-card{flex:none}
+  /* With the keyboard open on a short screen there is only room for the message and its buttons.
+     The tag line, Still to do and When you post come back as soon as the keyboard closes. */
+  :root[data-message-compact] .message-rail>:is(.post-checks,.todo-card),
+  :root[data-message-compact] .message-card>.tagline,
   :root[data-message-compact] .message-hint{display:none}
   :root[data-message-compact] .message-card>.sec-title{padding-top:10px}
   :root[data-message-compact] .message-rail .out-wrap{padding:8px 12px 12px}
@@ -370,7 +383,7 @@ textarea.inp{min-height:84px;resize:vertical}
   .visit-main .grid>.field:is([data-field="dob"],[data-field="temp"],[data-field="o2"],[data-field="hr"]){grid-column:span 2}
   .visit-main .grid>.field:is([data-field="duration"],[data-field="exposure"],[data-field="allergies"],[data-field="history"],[data-field="meds"],[data-field="abx_name"],[data-field="abx_when"],[data-field="bp"],[data-field="weight"],[data-field="pharmacy"],[data-field="formpref"]){grid-column:span 3}
 }
-@media print{.visit-workspace{display:block}.message-rail{position:static;max-height:none;overflow:visible}.message-card{display:block}.message-rail .out-wrap{display:block}.message-rail .output{max-height:none}}
+@media print{.visit-workspace{display:block}.message-rail{position:static;max-height:none;overflow:visible}.message-card{display:block;min-height:0}.message-rail .out-wrap{display:block}.message-rail .output{max-height:none}}
 @media print{.workspace-tools,.tabs{position:static}.house-visit-layout{display:block}.phone-house-action,.house-patient-nav{display:none}}
 
 /* Age beside the DOB, and the vitals typo check under a measurement. */
@@ -387,6 +400,17 @@ textarea.inp{min-height:84px;resize:vertical}
 .post-checks .steps{padding-top:6px}
 .post-checks .steps>.field{min-width:0}
 .post-checks .small{margin:0;padding:0 16px 14px}
+.todo-card{margin-top:12px}
+.house-offer{margin-block:12px;padding:12px 14px 14px;border-color:var(--accent);background:var(--accent-soft)}
+.house-offer-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.house-offer .sec-title{padding:0;font-size:15px;overflow-wrap:anywhere}
+.house-offer-note{margin:4px 0 8px;color:var(--muted)}
+.house-offer-list{display:flex;flex-wrap:wrap;gap:8px}
+.house-offer-item{text-align:left;overflow-wrap:anywhere}
+.house-offer-all{display:block;width:100%;margin-top:10px}
+.todo-list{list-style:none;display:grid;gap:6px;margin:0;padding:6px 16px 14px}
+.todo-item{display:block;width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--warn-line);border-radius:10px;background:var(--warn-soft);color:var(--warn);font:inherit;font-size:13.5px;font-weight:650;line-height:1.35;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.todo-item:hover{border-color:var(--warn)}
 .note-fold>summary{cursor:pointer;font-size:13.5px;font-weight:720;color:var(--accent-text);padding:4px 0;min-height:32px}
 .note-fold>.note{margin-top:6px}
 .scrim{
@@ -425,7 +449,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.6.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.7.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -561,6 +585,15 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
         <button type="button" class="tab" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="false">Checklist <span class="badge" id="badge-check"></span></button>
       </div>
     </nav>
+    <section id="houseOffer" class="card house-offer" aria-labelledby="houseOfferTitle" hidden>
+      <div class="house-offer-head">
+        <h3 id="houseOfferTitle" class="sec-title">Same house</h3>
+        <button type="button" class="btn small" id="houseOfferHide">Hide</button>
+      </div>
+      <p class="small house-offer-note">Tap what is the same for this patient.</p>
+      <div id="houseOfferList" class="house-offer-list"></div>
+      <button type="button" class="btn primary house-offer-all" id="houseOfferAll" hidden>Fill all</button>
+    </section>
     <div id="panel-visit" role="tabpanel" aria-labelledby="tab-visit"></div>
     <div id="panel-check" role="tabpanel" aria-labelledby="tab-check" hidden></div>
     </div>
@@ -582,6 +615,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
       </div>
       <div id="status" class="patient-status" role="status" aria-live="polite"></div>
     </div>
+    <section id="todoCard" class="card todo-card" aria-labelledby="todoTitle" hidden>
+      <h3 id="todoTitle" class="sec-title">Still to do</h3>
+      <ul id="todoList" class="todo-list"></ul>
+    </section>
     <section id="postChecks" class="card post-checks" aria-labelledby="postChecksTitle" hidden>
       <h3 id="postChecksTitle" class="sec-title">When you post in Teams</h3>
       <div id="postCheckList" class="steps"></div>
@@ -660,9 +697,30 @@ function updateMessageViewport(){
   // panel above its top boundary. Shrink the preview to the remaining form area.
   const rooms = Array.from(document.querySelectorAll('.patient:not([hidden]) .message-rail'), rail => ({
     rail,
-    height:Math.max(0, rail.previousElementSibling.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(rail).top) || 0) - 1)
+    height:Math.max(0, rail.previousElementSibling.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(rail).top) || 0) - 1),
+    ...messageFloor(rail)
   }));
-  for(const room of rooms) room.rail.style.setProperty('--message-room', room.height + 'px');
+  for(const room of rooms){
+    room.rail.style.setProperty('--message-room', room.height + 'px');
+    room.rail.style.setProperty('--message-floor', room.floor + 'px');
+    room.rail.style.setProperty('--message-actions', room.actions + 'px');
+  }
+}
+// The smallest message card that still shows its title, any tag line, the box at its least height
+// and the hint, plus the height of the buttons under it. None of these depend on the panel's height.
+function messageFloor(rail){
+  const outer = el => {
+    if(!el || !el.getClientRects().length) return 0;
+    const css = getComputedStyle(el);
+    return el.getBoundingClientRect().height + (parseFloat(css.marginTop) || 0) + (parseFloat(css.marginBottom) || 0);
+  };
+  const card = rail.querySelector('.message-card'), wrap = card?.querySelector('.out-wrap'), output = wrap?.querySelector('.output');
+  if(!output) return {floor:0, actions:0};
+  const cardCss = getComputedStyle(card), wrapCss = getComputedStyle(wrap);
+  let floor = [cardCss.borderTopWidth, cardCss.borderBottomWidth, wrapCss.paddingTop, wrapCss.paddingBottom, getComputedStyle(output).minHeight]
+    .reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
+  for(const el of [...card.children, ...wrap.children]) if(el !== wrap && el !== output) floor += outer(el);
+  return {floor:Math.ceil(floor), actions:Math.ceil(outer(rail.querySelector(':scope > .actions')))};
 }
 function scheduleMessageViewport(){
   if(!messageViewportFrame) messageViewportFrame = requestAnimationFrame(updateMessageViewport);
@@ -956,6 +1014,8 @@ const localSelector = sel => sel.replace(/#([\w-]+)/g, (_, id) => '#' + prefix +
 const lifecycle = new AbortController();
 const messageMainObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleMessageViewport) : null;
 messageMainObserver?.observe(root.querySelector('.visit-main'));
+// A tag line or a longer status changes how much of the panel the message and its buttons need.
+for(const part of root.querySelectorAll('.message-card>.tagline, .message-rail>.actions')) messageMainObserver?.observe(part);
 lifecycle.signal.addEventListener('abort', () => messageMainObserver?.disconnect(), {once:true});
 function namespaceElement(node){
   if(node.id){ node.dataset.localId = node.id; node.id = prefix + node.id; }
@@ -1330,6 +1390,7 @@ let office = [];         // saved visits waiting on office steps
 let officeBaseline = []; // last storage snapshot, before any unsaved local changes
 let pendingOfficeSync = restorePendingOffice(seed.pendingOfficeSync);
 let tab = PATIENT_TABS.includes(seed.tab) ? seed.tab : 'visit';
+let editedAt = Number.isFinite(seed.editedAt) && seed.editedAt > 0 ? seed.editedAt : 0;
 let pendingUpdate = false;
 let layoutWarning = '';
 let committedLayout = null;
@@ -1357,6 +1418,10 @@ function restoreMeta(value){
     meta.sentAck = value.sentAck === true;
   }
   meta.officeId = typeof value.officeId === 'string' && value.officeId ? value.officeId : null;
+  if(Array.isArray(value.houseOfferHidden)){
+    const keys = value.houseOfferHidden.filter(key => typeof key === 'string' && key.length <= 300).slice(-40);
+    if(keys.length) meta.houseOfferHidden = keys;
+  }
   return meta;
 }
 function restorePendingOffice(list, linkCurrent = true){
@@ -1912,7 +1977,9 @@ function buildOutput(vals, layout = L){
   // The message only ever holds what was entered. Anything missing goes into `issues`,
   // which the "Before you copy" sheet shows. Nothing like NOT MARKED is ever printed.
   const ctx = context(vals, layout);
-  const lines = [], issues = [];
+  const lines = [], issues = [], targets = [];
+  // `targets[i]` names the box that fixes `issues[i]`: a field id, or `test:<field>:<item>` for a test.
+  const need = (text, target = '') => { issues.push(text); targets.push(target); };
   let hasInvalidEntry = false;
   const visitFields = secsOf('visit', layout).flatMap(sec => sec.fields);
   const antibioticChoice = visitFields.find(f => f.id === 'abx');
@@ -1932,7 +1999,7 @@ function buildOutput(vals, layout = L){
         if(height) lines.push('Height: ' + height.feet + ' ft ' + height.inches + ' in');
         else {
           hasInvalidEntry = true;
-          issues.push('Height: enter feet and inches (0 to less than 12 inches)');
+          need('Height: enter feet and inches (0 to less than 12 inches)', 'height_ft');
         }
       }
       continue;
@@ -1944,7 +2011,7 @@ function buildOutput(vals, layout = L){
         if(!whenOK(detail.when, ctx)) continue;
         const value = String(vals[detail.id] || '').trim().replace(/\s*\n+\s*/g, '; ');
         if(value) details.push(value);
-        else if(detail.req) issues.push((detail.out || detail.label) + ': not entered');
+        else if(detail.req) need((detail.out || detail.label) + ': not entered', detail.id);
       }
       lines.push(name + ': ' + (details.join(', ') || 'Yes'));
       continue;
@@ -1954,7 +2021,7 @@ function buildOutput(vals, layout = L){
       if(v){
         if(f.type === 'dob' && !validDob(v, f.id !== 'dob')){
           hasInvalidEntry = true;
-          issues.push(name + ': enter a valid date (MM/DD/YYYY) that is today or earlier');
+          need(name + ': enter a valid date (MM/DD/YYYY) that is today or earlier', f.id);
           continue;
         }
         if(f.id === 'temp' || f.id === 'weight'){
@@ -1962,10 +2029,10 @@ function buildOutput(vals, layout = L){
           if(!v){ hasInvalidEntry = true; continue; }
         }
         const typo = vitalTypo(f.id, vals[f.id]);
-        if(typo) issues.push(name + ': ' + vitalTypoText(typo));
+        if(typo) need(name + ': ' + vitalTypoText(typo), f.id);
         if(!f.keepLines) v = v.replace(/\s*\n+\s*/g, '; ');
         lines.push(name + ': ' + v);
-      } else if(f.req) issues.push(name + ': not entered');
+      } else if(f.req) need(name + ': not entered', f.id);
     } else if(f.type === 'choice'){
       if(f.underPositive) continue;
       const v = vals[f.id];
@@ -1974,52 +2041,52 @@ function buildOutput(vals, layout = L){
         if(f.detail && v === f.detail.on){
           const d = String(vals[f.detail.id] || '').trim().replace(/^to\s+/i, '').replace(/\s*\n+\s*/g, '; ');
           if(d) line += ', to ' + d;
-          else issues.push(name + ': exposed to what?');
+          else need(name + ': exposed to what?', f.detail.id);
         }
         if(f.sub && v === f.sub.on){
           const sv = vals[f.sub.id];
           if(sv) line = name + ': ' + ((f.sub.out && Object.prototype.hasOwnProperty.call(f.sub.out, sv) && f.sub.out[sv]) || sv);
           else {
             const o = (f.sub.opts || []).map(x => x.toLowerCase());
-            issues.push(name + ': ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' or ' + o[o.length - 1] : o.join('')) + '?');
+            need(name + ': ' + (o.length > 1 ? o.slice(0, -1).join(', ') + ' or ' + o[o.length - 1] : o.join('')) + '?', f.sub.id);
           }
         }
         lines.push(line);
-      } else if(f.req) issues.push(name + ': not marked');
+      } else if(f.req) need(name + ': not marked', f.id);
     } else if(f.type === 'tests'){
       const tv = vals[f.id] || {};
       for(const it of f.items || []){
         const s = tv[it.id];
         if(!s || !s.on) continue;
         if(it.kind === 'done'){ lines.push(it.n + ': Done'); continue; }
-        if(!s.r){ issues.push(it.n + ': result not marked'); continue; }
+        if(!s.r){ need(it.n + ': result not marked', 'test:' + f.id + ':' + it.id); continue; }
         const needsType = s.r === 'Positive' && it.sub && it.sub.length;
         lines.push(it.n + ': ' + (s.r === 'running' ? 'running' : s.r.toUpperCase()) + (needsType && s.s ? ' (' + s.s + ')' : ''));
         if(awareness?.underPositive && s.r === 'Positive'){
           if(canMarkTestAwareness(it, s) && awareness.opts.includes(s.aware)) lines.push('PATIENT ' + s.aware.toUpperCase());
-          else if(awareness.req) issues.push(awareness.label + ': not marked for ' + it.n);
+          else if(awareness.req) need(awareness.label + ': not marked for ' + it.n, 'test:' + f.id + ':' + it.id);
         }
-        if(needsType && !s.s) issues.push(it.n + ': ' + it.sub.join(' or ') + ' not marked');
+        if(needsType && !s.s) need(it.n + ': ' + it.sub.join(' or ') + ' not marked', 'test:' + f.id + ':' + it.id);
       }
     }
   }
-  if(!lines.length && !hasInvalidEntry && !Object.keys(ctx.rapidLabWarnings).length) return { text: '', issues: [], ctx };
+  if(!lines.length && !hasInvalidEntry && !Object.keys(ctx.rapidLabWarnings).length) return { text: '', issues: [], targets: [], ctx };
   if(layout.njGuidelinesVersion === 1){
     for(const [id, label, missing] of [['temp', 'Temperature', ctx.missingTemp], ['weight', 'Weight', ctx.missingWeight], ['height', 'Height', ctx.missingHeight]]){
       const field = id === 'height' ? 'height_ft' : id;
-      if(visitFields.some(f => f.id === field) && missing && !String(vals[id + '_reason'] || '').trim()) issues.push(label + ': enter a measurement or explain why it was unavailable / refused');
+      if(visitFields.some(f => f.id === field) && missing && !String(vals[id + '_reason'] || '').trim()) need(label + ': enter a measurement or explain why it was unavailable / refused', field);
     }
-    if(ctx.strepLabNeedsReview) issues.push('Positive rapid strep: confirm the strep lab was specifically requested by the clinician');
-    if(ctx.viralLabNeedsReview) issues.push('Positive rapid flu / COVID: confirm 4plex, RPP, or the matching PCR was specifically requested by the clinician');
-    issues.push(...Object.values(ctx.rapidLabWarnings));
+    if(ctx.strepLabNeedsReview) need('Positive rapid strep: confirm the strep lab was specifically requested by the clinician', 'strep_lab_requested');
+    if(ctx.viralLabNeedsReview) need('Positive rapid flu / COVID: confirm 4plex, RPP, or the matching PCR was specifically requested by the clinician', 'viral_lab_requested');
+    for(const text of Object.values(ctx.rapidLabWarnings)) need(text, 'overnights');
     if(ctx.uti){
-      if(!ctx.urine) issues.push('Suspected UTI: run a urine dip and post its photo');
+      if(!ctx.urine) need('Suspected UTI: run a urine dip and post its photo', 'test:tests:urine');
       const labs = String(vals.overnights || '').toLowerCase();
-      if(!/\bua\b|urinalysis/.test(labs)) issues.push('Suspected UTI: include UA in labs collected/sent');
-      if(!/\buc\b|urine\s+culture/.test(labs)) issues.push('Suspected UTI: include urine culture in labs collected/sent');
+      if(!/\bua\b|urinalysis/.test(labs)) need('Suspected UTI: include UA in labs collected/sent', 'overnights');
+      if(!/\buc\b|urine\s+culture/.test(labs)) need('Suspected UTI: include urine culture in labs collected/sent', 'overnights');
     }
   }
-  return { text: lines.join('\n'), issues, ctx };
+  return { text: lines.join('\n'), issues, targets, ctx };
 }
 
 function officeSteps(vals){
@@ -2589,6 +2656,7 @@ function rememberField(id){
 function refresh(opts){
   opts = opts || {};
   if(hasContent(V) && !M.seenAt) M.seenAt = Date.now();
+  if(opts.user) editedAt = Date.now();
   const beforeEdit = previousValues;
   const res = buildOutput(V);
   const ctx = res.ctx;
@@ -2665,6 +2733,7 @@ function refresh(opts){
     if(!postChecks.hidden) $('#tagLine').hidden = true;
   }
   renderVitalTypos();
+  renderTodo(res);
   renderCopyButton(res.text);
   renderSent(res.text);
   renderSaveState(res.text);
@@ -2772,6 +2841,48 @@ function renderPostChecks(){
   }
 }
 
+// What Copy would still ask about, kept up to date under the Copy button. Each line jumps to its box.
+// Once the message is copied and unchanged the list steps aside for the When you post ticks.
+function renderTodo(res){
+  const card = $('#todoCard'), list = $('#todoList');
+  if(!card || !list) return;
+  const copied = !!M.sentAt && res.text === M.sentText;
+  // A missing vital reads "not entered" here; Copy still offers Unable to obtain and Pt refused.
+  const items = copied ? [] : res.issues.map((text, i) => ({text:text.replace(/: enter a measurement or explain why it was unavailable \/ refused$/, ': not entered'), target:res.targets?.[i] || ''}));
+  // Copy also asks about the insurance card tick, so the list does too once the visit has begun.
+  if(!copied && (res.text || items.length) && fieldById('inspic') && !V.inspic) items.unshift({text:'Insurance card pic: not ticked', target:'inspic'});
+  const key = JSON.stringify(items);
+  card.hidden = !items.length;
+  if(list.dataset.key === key) return;
+  list.dataset.key = key;
+  $('#todoTitle').textContent = 'Still to do (' + items.length + ')';
+  list.replaceChildren(...items.map(item => h('li', {}, h('button', {type:'button', class:'todo-item', text:item.text,
+    data:{todoTarget:item.target}, onclick:() => revealTarget(item.target)}))));
+}
+// `target` comes from buildOutput: a field id, or `test:<field>:<item>` for one test's row.
+function revealTarget(target){
+  const shown = el => el.getClientRects().length > 0;
+  let control = null;
+  if(target.startsWith('test:')){
+    const [, field, item] = target.split(':');
+    const row = $$('.testrow').find(r => r.dataset.fid === field && r.dataset.item === item);
+    // The first unanswered choice in the row (result, type or awareness), else the test's own tick box.
+    const open = row && [...row.querySelectorAll('[role="radiogroup"]')].find(group => shown(group) && !group.querySelector('[aria-checked="true"]'));
+    control = open ? open.querySelector('[role="radio"]') : row && [...row.querySelectorAll('input')].find(shown);
+    if(!control) target = field;
+  }
+  if(!control && target){
+    control = $('#f_' + target);
+    if(!control || !shown(control)){
+      const wrap = $$('[data-field]').find(w => w.dataset.field === target);
+      control = (wrap && [...wrap.querySelectorAll('input, textarea, [role="radio"], button')].find(shown))
+        || $$('[data-choice]').find(b => b.dataset.choice === target && shown(b)) || null;
+    }
+  }
+  if(control) revealControl(control);
+  return !!control;
+}
+
 function messageStatus(vals, meta, layout = L){
   const result = buildOutput(vals, layout);
   return meta.sentAt ? (result.text === meta.sentText ? 'copied' : 'changed') : (result.text || result.ctx.anyTest ? 'not-copied' : 'blank');
@@ -2787,6 +2898,21 @@ function visitProgress(){
     officeSaved:!!(ownOffice && !officeReadFailed && JSON.stringify(ownOffice) === JSON.stringify(savedOffice)),
     pendingCopies:pendingOfficeSync.filter(p => p.meta !== M).map(p => ({name:String(p.values.name || '').trim(), dob:String(p.values.dob || '').trim(), officeId:p.meta.officeId}))
   };
+}
+// Age, positive rapid tests and labs of a saved visit, read with the visit's own form, for the Patients Seen list.
+function visitSummary(visit){
+  const vals = visit?.vals && typeof visit.vals === 'object' ? visit.vals : {};
+  const layout = visit?.layout && Array.isArray(visit.layout.sections) ? visit.layout : L;
+  const positives = [];
+  for(const sec of secsOf('visit', layout)) for(const f of sec.fields){
+    if(f.type !== 'tests') continue;
+    for(const it of f.items || []){
+      const state = vals[f.id]?.[it.id];
+      if(it.kind === 'posneg' && state?.on && state.r === 'Positive') positives.push(it.n + (state.s ? ' ' + state.s : '') + ' positive');
+    }
+  }
+  const labs = String(vals.overnights || '').trim().replace(/\s*\n+\s*/g, '; ');
+  return {age:ageText(ageFromDob(String(vals.dob || ''))), positives, labs:/^none$/i.test(labs) ? '' : labs};
 }
 // Everything entered for one visit, for the shift PDF. It reads the visit with its own form and the
 // Teams message's rules, so the answer to a question that no longer applies is never printed.
@@ -2903,6 +3029,119 @@ function updateBadges(ctx){
 function configurePatientTabs(){
   PATIENT_TABS.forEach(t => { $('#tab-' + t).tabIndex = t === tab ? 0 : -1; });
 }
+/* ---------- same-house shortcuts ---------- */
+
+const EXPOSURE_NAMES = {strep:'Strep', flu:'Flu', covid:'COVID'};
+let houseOfferKey = '';
+// What this patient can lend a housemate: the name, pharmacy, policy holder DOB and positive rapid tests.
+function houseFacts(){
+  const positives = [];
+  for(const sec of secsOf('visit')) for(const f of sec.fields){
+    if(f.type !== 'tests') continue;
+    for(const it of f.items || []){
+      const group = rapidLabGroup(it), state = V[f.id]?.[it.id];
+      if(group && state?.on && state.r === 'Positive' && !positives.includes(group)) positives.push(group);
+    }
+  }
+  const text = id => fieldById(id) ? String(V[id] || '').trim() : '';
+  return {name:text('name'), pharmacy:text('pharmacy'), polholder:text('polholder'), positives};
+}
+// Answers a housemate already gave that this patient probably shares. They are only offered: nothing
+// fills in until it is tapped, an answer already entered here is never replaced, and a copied visit
+// gets no offers.
+function houseOffers(){
+  if(M.sentAt || tab !== 'visit') return {from:[], items:[]};
+  const mates = page.housemates(root).map(mate => ({name:mate.name(), facts:mate.houseFacts()}));
+  const items = [];
+  // Last name, while this patient's name is empty or only a first name.
+  const own = String(V.name || '').trim();
+  if(fieldById('name') && !/[\s,]/.test(own)){
+    const mate = mates.find(m => /[\s,]/.test(m.facts.name) && page.familyName(m.facts.name) && norm(page.familyName(m.facts.name)) !== norm(own));
+    if(mate){
+      const family = page.familyName(mate.facts.name);
+      items.push({key:'name:' + family, field:'name', label:'Last name: ' + family, family, comma:mate.facts.name.includes(','), from:mate.name});
+    }
+  }
+  for(const [id, label] of [['pharmacy', 'Pharmacy'], ['polholder', 'Policy holder DOB']]){
+    if(!fieldById(id) || String(V[id] || '').trim()) continue;
+    const mate = mates.find(m => id === 'polholder' ? validDob(m.facts.polholder, true) : !!m.facts[id]);
+    if(mate) items.push({key:id + ':' + mate.facts[id], field:id, label:label + ': ' + mate.facts[id], value:mate.facts[id], from:mate.name});
+  }
+  // Exposure: Yes, to what a housemate tested positive for.
+  const exposure = fieldById('exposure');
+  if(exposure?.type === 'choice' && exposure.detail?.id && (exposure.opts || []).includes(exposure.detail.on) && (!V[exposure.id] || V[exposure.id] === exposure.detail.on)){
+    const detail = String(V[exposure.detail.id] || '');
+    const sources = mates.filter(m => m.facts.positives.length);
+    const names = [...new Set(sources.flatMap(m => m.facts.positives))].map(group => EXPOSURE_NAMES[group]).filter(name => name && !listHas(detail, name));
+    if(names.length) items.push({key:'exposure:' + names.join(', '), field:exposure.id, label:exposure.label + ': ' + exposure.detail.on + ', to ' + names.join(', '), names, from:sources.map(m => m.name)});
+  }
+  const hidden = M.houseOfferHidden || [];
+  const shown = items.filter(item => !hidden.includes(item.key));
+  const from = [...new Set(shown.flatMap(item => [].concat(item.from)).filter(Boolean))];
+  return {from, items:shown};
+}
+function renderHouseOffer(){
+  const card = $('#houseOffer');
+  if(!card) return;
+  const offer = houseOffers();
+  card.hidden = !offer.items.length;
+  const key = JSON.stringify([offer.from, offer.items.map(item => item.label)]);
+  if(key === houseOfferKey) return;
+  houseOfferKey = key;
+  const names = offer.from.length > 1 ? offer.from.slice(0, -1).join(', ') + ' and ' + offer.from[offer.from.length - 1] : offer.from[0];
+  $('#houseOfferTitle').textContent = names ? 'Same house as ' + names : 'Same house';
+  $('#houseOfferList').replaceChildren(...offer.items.map(item => h('button', {type:'button', class:'chip house-offer-item', text:'+ ' + item.label,
+    data:{houseOffer:item.key}, onclick:() => fillHouseOffer([item.key])})));
+  const all = $('#houseOfferAll');
+  all.hidden = offer.items.length < 2;
+  all.textContent = 'Fill all ' + offer.items.length;
+}
+// Fills the offers named by `keys`, read again now so that a housemate's latest answer is used.
+function fillHouseOffer(keys){
+  const offer = houseOffers();
+  const items = offer.items.filter(item => keys.includes(item.key));
+  if(!items.length){ renderHouseOffer(); return; }
+  const position = items.length === 1 ? offer.items.indexOf(items[0]) : -1;
+  const exposure = fieldById('exposure');
+  let caret = null;
+  const filled = [];
+  for(const item of items){
+    if(item.field === 'name'){
+      const own = String(V.name || '').trim();
+      V.name = item.comma ? item.family + ', ' + own : (own ? own + ' ' + item.family : ' ' + item.family);
+      if(!own) caret = item.comma ? V.name.length : 0;
+      filled.push('name');
+    } else if(exposure && item.field === exposure.id){
+      V[exposure.id] = exposure.detail.on;
+      V[exposure.detail.id] = listItems(V[exposure.detail.id]).concat(item.names).join(', ');
+      filled.push(exposure.detail.id);
+    } else {
+      V[item.field] = item.value;
+      filled.push(item.field);
+    }
+  }
+  for(const id of filled){
+    const inp = $('#f_' + id);
+    if(inp) inp.value = V[id] || '';
+  }
+  filled.slice(0, -1).forEach(id => rememberField('f_' + id));
+  refresh({user:true, field:'f_' + filled[filled.length - 1]});
+  if(caret !== null){
+    // The first name is still missing, so the name box opens with the cursor where it goes.
+    const name = $('#f_name');
+    if(name){ name.focus(); name.setSelectionRange(caret, caret); }
+    return;
+  }
+  const left = $$('#houseOfferList .house-offer-item');
+  if(position >= 0 && left.length) left[Math.min(position, left.length - 1)].focus({preventScroll:true});
+}
+function hideHouseOffer(){
+  const keys = houseOffers().items.map(item => item.key);
+  M.houseOfferHidden = [...new Set([...(M.houseOfferHidden || []), ...keys])].slice(-40);
+  renderHouseOffer();
+  saveDraftSoon();
+}
+
 function setTab(t, scroll = true){
   if(t === 'office'){ page.showOffice(); return; }
   if(!PATIENT_TABS.includes(t)) return;
@@ -2913,6 +3152,7 @@ function setTab(t, scroll = true){
     $('#tab-' + x).setAttribute('aria-selected', x === t ? 'true' : 'false');
   }
   configurePatientTabs();
+  renderHouseOffer();
   if(t === 'visit') autoSize($('#output'));
   if(scroll) root.scrollIntoView({block:'start'});
   saveDraftSoon();
@@ -2924,24 +3164,37 @@ function focusPatient(){
   $('#patientTitle').focus({preventScroll:true});
 }
 
-function resumePatient(){
+// Opens the tab that holds a control, focuses it and centers it in the part of the screen the keyboard
+// and the sticky tabs leave free.
+function revealControl(control){
   setCollapsed(false);
+  const panel = control.closest('[role="tabpanel"]');
+  if(panel?.hidden) setTab(panel.dataset.localId === 'panel-check' ? 'check' : 'visit', false);
+  control.focus({preventScroll:true});
+  const tabs = $('.tabs');
+  const stickyTabsHeight = getComputedStyle(tabs).position === 'sticky' ? tabs.offsetHeight : 0;
+  const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + stickyTabsHeight;
+  const bottom = visitViewportBottom(messageViewport?.offsetTop || 0, messageViewport?.height || window.innerHeight);
+  const box = control.getBoundingClientRect();
+  window.scrollBy(0, box.top - top - Math.max(0, (bottom - top - box.height) / 2));
+}
+// Goes back to the last box typed in that still holds an answer. A collapsed patient is left as it is,
+// and with `switchTab` false so is the Form or Checklist tab that is showing.
+function revealLastField(switchTab = true){
   for(const id of (M.recentFields || []).slice().reverse()){
     const field = $('#' + id);
     if(!filledField(field) || field.disabled) continue;
     const panel = field.closest('[role="tabpanel"]');
     const hidden = field.closest('[hidden]');
-    if(!panel || (hidden && hidden !== panel)) continue;
-    if(panel.hidden) setTab(panel.dataset.localId === 'panel-check' ? 'check' : 'visit', false);
-    field.focus({preventScroll:true});
-    const tabs = $('.tabs');
-    const stickyTabsHeight = getComputedStyle(tabs).position === 'sticky' ? tabs.offsetHeight : 0;
-    const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) + stickyTabsHeight;
-    const bottom = visitViewportBottom(messageViewport?.offsetTop || 0, messageViewport?.height || window.innerHeight);
-    const box = field.getBoundingClientRect();
-    window.scrollBy(0, box.top - top - Math.max(0, (bottom - top - box.height) / 2));
-    return;
+    if(!panel || (hidden && (hidden !== panel || !switchTab))) continue;
+    revealControl(field);
+    return true;
   }
+  return false;
+}
+function resumePatient(){
+  setCollapsed(false);
+  if(revealLastField()) return;
   if(tab !== 'visit') setTab('visit', false);
   focusPatient();
 }
@@ -3487,6 +3740,8 @@ function bind(){
     buttons[next].focus({preventScroll:true});
   });
   $('#collapseBtn').addEventListener('click', () => setCollapsed(!collapsed));
+  $('#houseOfferAll').addEventListener('click', () => fillHouseOffer(houseOffers().items.map(item => item.key)));
+  $('#houseOfferHide').addEventListener('click', hideHouseOffer);
   $('#deletePatientBtn').addEventListener('click', confirmDeletePatient);
   $('#newBtn').addEventListener('click', () => newPatient());
   $('#addPatientBtn').addEventListener('click', () => page.addPatient(root));
@@ -3513,7 +3768,7 @@ function start(){
 start();
 return {
   root,
-  serialize:() => ({id:root.id, vals:V, meta:M, tab, collapsed, preservedAnswers,
+  serialize:() => ({id:root.id, vals:V, meta:M, tab, collapsed, preservedAnswers, ...(editedAt ? {editedAt} : {}),
     ...(pendingOfficeSync.length ? {pendingOfficeSync:pendingOfficeSync.map(p => ({values:p.values, meta:p.meta, current:p.meta === M, ...(p.visit ? {visit:p.visit} : {})}))} : {})}),
   hasContent:() => hasContent(V) || preservedAnswers.length > 0,
   collapse:setCollapsed,
@@ -3522,7 +3777,10 @@ return {
   snapshot:() => ({...copiedVisitSnapshot(V, M), id:root.id}),
   progress:visitProgress,
   snapshotMessageStatus:visit => messageStatus(visit.vals, visit.meta || {}, visit.layout),
+  visitSummary,
   visitRecord,
+  houseFacts,
+  renderHouseOffer,
   officeId:() => M.officeId,
   showVisit:() => setTab('visit'),
   layoutImpact:(layout, migrations) => affectedAnswers(layout, migrations).map(a => a.label),
@@ -3567,6 +3825,8 @@ return {
   },
   renderCopyButton:() => renderCopyButton(),
   resume:resumePatient,
+  editedAt:() => editedAt,
+  returnToLastField:() => revealLastField(false),
   offerRestore,
   offerNewShift,
   applyOffice:(values, writable, baseline, readFailed = false, visitChanges = false) => { office = values; officeWritable = writable; officeBaseline = baseline; officeReadFailed = readFailed; officeVisitChanges = visitChanges; renderOfficePanel(); updateBadges(); renderSaveState(); },
@@ -4030,36 +4290,68 @@ function createPatientPage(){
     renderSeenVisits:() => {
       if(seenSection.hidden) return;
       const query = String(document.querySelector('#seenSearch').value || '').trim().toLowerCase();
-      const all = page.seenVisits();
-      const signature = JSON.stringify([query, all.map(({visit, patient}) => [visit, patient?.root.id])]);
+      const all = page.seenVisits(), houses = page.houseIds(), first = patients[0];
+      const officeEntries = first?.getOffice().values || [];
+      const today = new Date().toDateString();
+      // Each visit's state, read the same way as the Clear shift review: live forms from the form itself.
+      const rows = all.map(({visit, patient}) => {
+        const state = patient ? patient.progress() : null;
+        const id = visitIdentity(visit), officeId = visit.meta?.officeId;
+        const entry = officeEntries.find(o => (officeId && o.id === officeId) || (id && visitIdentity(o.visit) === id));
+        const houseId = patient ? patient.root.dataset.houseId : visit.houseId;
+        const seenAt = visit.meta?.seenAt;
+        return {visit, id, summary:first ? first.visitSummary(visit) : {age:'', positives:[], labs:''},
+          message:state ? state.messageStatus : first ? first.snapshotMessageStatus(visit) : '',
+          office:state?.pendingCurrentOffice ? 'pending' : entry ? (entry.completed === true ? 'completed' : 'incomplete') : '',
+          running:runningRapidResults(visit), house:houses.includes(houseId) ? 'House ' + (houses.indexOf(houseId) + 1) : '',
+          time:seenAt ? (new Date(seenAt).toDateString() === today ? fmtTime(seenAt) : new Date(seenAt).toLocaleDateString([], {month:'short', day:'numeric'}) + ', ' + fmtTime(seenAt)) : ''};
+      });
+      const signature = JSON.stringify([query, rows.map(({visit, ...row}) => [row, visit.vals.name, visit.vals.dob])]);
       if(signature === seenSignature) return;
       seenSignature = signature;
-      const matches = all.filter(({visit}) => matchesSearch(query, String(visit.vals.name || '').trim(), String(visit.vals.dob || '').trim()));
+      const matches = rows.filter(({visit}) => matchesSearch(query, String(visit.vals.name || '').trim(), String(visit.vals.dob || '').trim()));
+      const count = (n, one, many = one) => n + ' ' + (n === 1 ? one : many);
+      const open = [
+        count(rows.filter(r => r.message === 'not-copied').length, 'not copied'),
+        count(rows.filter(r => r.message === 'changed').length, 'changed since copying'),
+        count(rows.filter(r => r.office === 'incomplete' || r.office === 'pending').length, 'Office not done'),
+        count(rows.reduce((n, r) => n + r.running.length, 0), 'test running', 'tests running')
+      ].filter(text => !/^0 /.test(text));
       document.querySelector('#seenStatus').textContent = query
         ? matches.length + ' of ' + all.length + ' visits' + (!matches.length ? ' · No matches.' : '')
-        : all.length + (all.length === 1 ? ' patient' : ' patients') + ' in this shift.';
+        : count(all.length, 'patient', 'patients') + ' in this shift' + (open.length ? ' · ' + open.join(' · ') : '') + '.';
       const list = document.querySelector('#seenList');
       const focusedId = document.activeElement?.dataset?.seenVisit;
       list.replaceChildren();
       if(!all.length) list.append(progressNode('p', 'No patients entered yet. Open Visit to start one; it will appear here automatically.', 'banner info'));
-      for(const {visit} of matches){
+      for(const row of matches){
+        const {visit, summary} = row;
         const card = document.createElement('article'); card.className = 'card seen-visit';
+        const main = document.createElement('div'); main.className = 'seen-main';
         const name = String(visit.vals.name || '').trim() || 'Unnamed patient';
-        card.append(progressNode('h3', name));
-        card.append(progressNode('p', visit.vals.dob ? 'DOB ' + visit.vals.dob : 'DOB not entered', 'small'));
-        if(visit.meta.seenAt) card.append(progressNode('p', new Date(visit.meta.seenAt).toLocaleString([], {dateStyle:'medium', timeStyle:'short'}), 'small'));
-        const running = runningRapidResults(visit);
-        if(running.length) card.append(progressNode('p', running.join(' · '), 'small warn'));
+        main.append(progressNode('h3', name));
+        main.append(progressNode('p', [visit.vals.dob ? 'DOB ' + visit.vals.dob : 'DOB not entered', summary.age, row.house, row.time].filter(Boolean).join(' · '), 'small seen-meta'));
+        const message = {'not-copied':['Not copied', 'warn'], changed:['Changes not copied', 'warn'], copied:['Copied', 'ok']}[row.message];
+        const officeTag = {pending:['Office save pending', 'warn'], incomplete:['Office: Incomplete', 'warn'], completed:['Office: Completed', 'ok']}[row.office];
+        const tagList = [message, ...summary.positives.map(text => [text, 'pos']), ...row.running.map(text => [text, 'warn']),
+          summary.labs ? ['Labs: ' + summary.labs, ''] : null, officeTag].filter(Boolean);
+        if(tagList.length){
+          const tags = document.createElement('div'); tags.className = 'progress-labels seen-tags';
+          tags.append(...tagList.map(([text, tone]) => progressNode('span', text, 'progress-label' + (tone ? ' ' + tone : ''))));
+          main.append(tags);
+        }
         const button = document.createElement('button'); button.type = 'button'; button.className = 'btn';
-        button.dataset.seenVisit = visitIdentity(visit);
+        button.dataset.seenVisit = row.id;
         button.textContent = 'Open visit'; button.setAttribute('aria-label', 'Open visit for ' + name);
-        button.addEventListener('click', () => page.openSeenVisit(visitIdentity(visit)));
-        card.append(button); list.append(card);
+        button.addEventListener('click', () => page.openSeenVisit(row.id));
+        card.append(main, button); list.append(card);
       }
       if(focusedId) Array.from(list.querySelectorAll('[data-seen-visit]')).find(b => b.dataset.seenVisit === focusedId)?.focus({preventScroll:true});
     },
     houseIds:() => [...new Set(patients.map(p => p.root.dataset.houseId))],
     housePatients:() => patients.filter(p => p.root.dataset.houseId === activeHouseId),
+    housemates:root => patients.filter(p => p.root !== root && p.root.dataset.houseId === root.dataset.houseId),
+    familyName,
     canRemovePatient:root => {
       const house = page.housePatients();
       return house.length > 1 && house.some(p => p.root === root) && activeCopy?.root !== root;
@@ -4234,6 +4526,7 @@ function createPatientPage(){
       const current = page.housePatients();
       const count = current.length;
       patients.forEach((p, i) => p.title(i + 1, count > 1 && p.root.dataset.houseId === activeHouseId));
+      patients.forEach(p => p.renderHouseOffer());
       const heading = houseLabel(activeHouseId, houses);
       if(document.querySelector('#houseHeading').textContent !== heading) document.querySelector('#houseHeading').textContent = heading;
       document.querySelector('#houseSummary').textContent = count + (count === 1 ? ' patient' : ' patients') + ' in this house · Only this house is shown.';
@@ -4519,6 +4812,15 @@ function createPatientPage(){
       page.showHouse(page.houseIds().includes(draft.activeHouseId) ? draft.activeHouseId : page.houseIds()[0], false);
       document.querySelector('#houseHeading').scrollIntoView({block:'start'});
     },
+    // Restores without asking, then goes back to the last box typed in on the patient edited last.
+    restoreByItself:saved => {
+      page.restore(saved);
+      if(held || !patients.length) return;
+      status.textContent = 'Restored your shift as saved at ' + fmtTime(saved.t) + '.';
+      // The patient edited last comes first; patients that were collapsed stay collapsed.
+      const house = page.housePatients().map((p, i) => ({p, i})).sort((a, b) => b.p.editedAt() - a.p.editedAt() || b.i - a.i);
+      house.some(({p}) => p.returnToLastField());
+    },
     startFresh:() => {
       // Start fresh opens blank forms without deleting the shift's visit history.
       if(!page.isCurrentShift()) return;
@@ -4627,6 +4929,19 @@ function createPatientPage(){
     return page.matchesShift(value) && Array.isArray(value.patients) && value.patients.length && value.patients.every(p => object(p) && object(p.vals)) && Number.isFinite(value.t) && value.t > 0;
   };
   let draft = null, alternativeDraft = null;
+  const windowChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('hvnb_current_windows') : null;
+  // Resolves true when another window of the app has the shift open.
+  function otherWindowOpen(){
+    return new Promise(resolve => {
+      const ask = Math.random().toString(36).slice(2);
+      let timer = null;
+      const answer = event => { if(object(event.data) && event.data.type === 'shift-open' && event.data.to === ask) finish(true); };
+      const finish = open => { clearTimeout(timer); windowChannel.removeEventListener('message', answer); resolve(open); };
+      windowChannel.addEventListener('message', answer);
+      timer = setTimeout(() => finish(false), 200);
+      windowChannel.postMessage({type:'shift-open?', from:ask});
+    });
+  }
   function readSavedDrafts(){
     if(patients.length) return;
     let sessionRaw, deviceRaw = null;
@@ -4669,6 +4984,17 @@ function createPatientPage(){
       draft = null; held = false; page.saveDraft();
       // The save above gives the shift a new time, so its age comes from the copy that was read.
       if(fromEarlierDay(savedAt)){ page.newShiftOffered(); first.offerNewShift(savedAt); }
+    }else if(draft && !alternativeDraft && windowChannel && page.isDeviceDraft(draft) && !fromEarlierDay(draft.t)){
+      // The iPad can reload the app after the camera or Teams, so a same-day shift comes back by itself.
+      // Another open window, an earlier day's shift or two different copies still ask first.
+      const saved = draft;
+      host.style.visibility = 'hidden'; host.inert = true;
+      otherWindowOpen().then(open => {
+        host.style.visibility = ''; host.inert = false;
+        if(draft !== saved || !held || patients[0] !== first) return;
+        if(open || patients.length !== 1 || first.hasContent() || document.querySelector('dialog[open]')) first.offerRestore(saved, null);
+        else page.restoreByItself(saved);
+      });
     }else if(draft) first.offerRestore(draft, alternativeDraft);
     else if(wasBlocked) document.querySelector('#houseHeading').focus({preventScroll:true});
   }
@@ -4727,6 +5053,11 @@ function createPatientPage(){
       if(state !== 'current') renderDraftWarning(state);
       if(clearDialog.open) canClearShift();
     }
+  });
+  // Each window that has the shift open answers when another window of the app starts, so that
+  // window asks before restoring instead of taking the shift over without a word.
+  windowChannel?.addEventListener('message', event => {
+    if(object(event.data) && event.data.type === 'shift-open?' && !held && patients.length && page.isCurrentShift()) windowChannel.postMessage({type:'shift-open', to:event.data.from});
   });
   const resumed = () => { if(page.isCurrentShift()) page.offerNewShift(); };
   window.addEventListener('focus', resumed);

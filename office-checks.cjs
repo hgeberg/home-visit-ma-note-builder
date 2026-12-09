@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning, pressNewHouse} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, pressNewHouse, restoreShift} = require('./qa/form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
 const local = (root, id) => root.locator(`[data-local-id="${id}"]`);
@@ -106,7 +106,7 @@ test('Open visit page retains exact identity across houses, duplicate names, Off
   await page.getByRole('button', {name:'Save changes', exact:true}).click();
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.reload();
-  await page.getByRole('button', {name:'Restore all 2 patients', exact:true}).click();
+  await restoreShift(page);
   await showOffice(page);
   await cards(page).filter({hasText:'TEST RENAMED OFFICE ENTRY'}).getByRole('button', {name:'Edit saved entry', exact:true}).click();
   await page.getByRole('button', {name:'Open visit page', exact:true}).click();
@@ -349,7 +349,7 @@ test('Office persists across reload and new tabs while unfinished multi-patient 
   await page.reload();
   assert.deepEqual(await records(page), before);
   assert.equal(await cards(page).count(), 2);
-  await page.getByRole('button', { name: /^Restore/i }).first().click();
+  await restoreShift(page);
   assert.equal(await patients(page).count(), 3);
   assert.equal(await local(patient(page, 2), 'f_name').inputValue(), 'TEST UNFINISHED');
   assert.equal(await local(patient(page, 2), 'f_bloodreason').inputValue(), 'Not copied yet');

@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, showVisit} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, showVisit, restoreShift} = require('./form-fixtures.cjs');
 
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run) => tests.push({name, run});
@@ -285,7 +285,7 @@ test('Recovered drafts retain derived copy statuses and search navigates by keyb
   await pressNewHouse(page); await seed(page, 'SYNTHETIC RECOVERED UNCOPIED', 1);
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.reload();
-  await page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
+  await restoreShift(page);
   await history(page);
   assert.match(await historyEntry(page, 'SYNTHETIC RECOVERED COPIED').innerText(), /Copied/);
   assert.match(await historyEntry(page, 'SYNTHETIC RECOVERED UNCOPIED').innerText(), /Not copied/);

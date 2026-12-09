@@ -5,7 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, restoreShift} = require('./qa/form-fixtures.cjs');
 const htmlPath = path.join(__dirname, 'index.html');
 const tests = [];
 const test = (name, run) => tests.push({ name, run });
@@ -47,7 +47,7 @@ async function flushDraft(page, names) {
 }
 
 async function restore(page) {
-  await page.getByRole('button', { name: /^Restore/i }).first().click();
+  await restoreShift(page);
 }
 
 test('independent patient values, test results, conditional fields, and checklist mirrors', async ({ page }) => {

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
+const {restoreShift} = require('./form-fixtures.cjs');
 const tests = [];
 const test = (name, run) => tests.push({name, run});
 const appUrl = 'https://vital-validation.invalid/';
@@ -48,7 +49,7 @@ test('Visit accepts decimals and explicit units and preserves them through reope
   await field(page, 'f_weight').fill('72.5 kg');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.reload();
-  await page.getByRole('button', {name:'Restore this visit', exact:true}).click();
+  await restoreShift(page);
   await field(page, 'copyBtn').click();
   await field(page, 'sentBanner').waitFor();
   assert.match(await copied(page), /^Temp: 37 °C$/m);

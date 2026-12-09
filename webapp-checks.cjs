@@ -1,12 +1,12 @@
 /* Installed-app recovery uses synthetic data in disposable Chrome profiles. */
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),os=require('node:os'),assert=require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, restoreShift, askBeforeRestoring} = require('./qa/form-fixtures.cjs');
 const backupKey='hvnb_current_app_draft',tests=[],test=(name,run,offline=false)=>tests.push({name,run,offline});
 const patient=(p,n=0)=>p.locator('.patient').nth(n);
 const field=(p,id,n=0)=>patient(p,n).locator('[data-local-id="'+id+'"]');
 const backup=p=>p.evaluate(key=>JSON.parse(localStorage.getItem(key)||'null'),backupKey);
-const restore=p=>p.getByRole('button',{name:/^Restore (this visit|all)/}).click();
+const restore=p=>restoreShift(p);
 async function seed(p,name='SYNTHETIC APP ALPHA',n=0){await field(p,'f_name',n).fill(name);await field(p,'f_dob',n).fill('01/01/2000');await field(p,'f_inspic',n).check();await field(p,'f_symptoms',n).fill(name+' symptoms');}
 async function flush(p){await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));}
 async function installed(c){await c.addInitScript(()=>{
@@ -30,7 +30,7 @@ test('Closing all app pages retains houses, notes, checklists and Office for reo
  await pressNewHouse(p);await seed(p,'SYNTHETIC APP GAMMA',2);await flush(p);
  const before=await backup(p);assert.equal(before.patients.length,3);await p.close();
  const q=await c.newPage();await q.goto(url);assert.equal(await q.evaluate(()=>sessionStorage.getItem('hvnb_current_draft')),null);
- assert.match(await q.locator('dialog[open]').innerText(),/saved on this device/);assert.equal((await backup(q)).patients.length,3);await restore(q);
+ await restore(q);assert.equal(await q.locator('dialog[open]').count(),0,'A same-day reopening restores without asking');assert.match(await q.locator('#shiftStatus').innerText(),/^Restored your shift/);assert.equal((await backup(q)).patients.length,3);
  assert.match(await q.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);assert.equal(await q.locator('.patient:visible').count(),1);assert.equal(await field(q,'f_name',2).inputValue(),'SYNTHETIC APP GAMMA');
  assert.equal(await field(q,'f_k_confirm').isChecked(),true);assert.equal(await field(q,'f_symptoms',1).inputValue(),'SYNTHETIC APP BETA symptoms');
  assert.equal(await q.locator('#patientNavigator').evaluate(el=>el.open),false);
@@ -39,7 +39,7 @@ test('Closing all app pages retains houses, notes, checklists and Office for reo
 
 test('A shift older than eight hours survives installed-app reopening without an automatic expiry',async(p,c,url)=>{
  await seed(p);await flush(p);const saved=await backup(p);await p.close();saved.t=Date.now()-3*24*60*60*1000;
- const q=await c.newPage();await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();
+ const q=await c.newPage();await askBeforeRestoring(q);await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();
  await q.evaluate(({key,value})=>{localStorage.setItem(key,JSON.stringify(value));sessionStorage.clear();},{key:backupKey,value:saved});
  // Open a separate document without pagehide replacing the deliberately older fixture.
  const r=await c.newPage();await r.goto(url);assert.match(await r.locator('dialog[open]').innerText(),/Saved on this device/);await restore(r);assert.equal(await field(r,'f_name').inputValue(),'SYNTHETIC APP ALPHA');
@@ -53,7 +53,7 @@ test('The undecided recovery dialog cannot overwrite the saved shift with a blan
 
 test('Start fresh clears active forms while retaining Patients Seen and copied Office entries',async(p,c,url)=>{
  await seed(p);await field(p,'f_overnights').fill('RPP');await copy(p);await p.close();
- const q=await c.newPage();await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();assert.equal((await backup(q)).seenVisits[0].vals.name,'SYNTHETIC APP ALPHA');assert.deepEqual((await backup(q)).patients[0].vals,{});
+ const q=await c.newPage();await askBeforeRestoring(q);await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();assert.equal((await backup(q)).seenVisits[0].vals.name,'SYNTHETIC APP ALPHA');assert.deepEqual((await backup(q)).patients[0].vals,{});
  await q.locator('#view-office').click();assert.equal(await q.locator('.office-patient').count(),1);await q.close();
  const r=await c.newPage();await r.goto(url);assert.equal(await r.getByRole('button',{name:/^Restore/}).count(),0);assert.equal(await field(r,'f_name').inputValue(),'');
 });
@@ -119,7 +119,7 @@ test('A regular Safari-style tab restores complete visits from persistent storag
  await seed(p);await flush(p);
  const plain=await browser.newContext({serviceWorkers:'block'}),q=await plain.newPage();
  await q.goto(url);await seed(q,'SYNTHETIC BROWSER TAB');await flush(q);assert.equal((await backup(q)).patients[0].vals.name,'SYNTHETIC BROWSER TAB');await q.close();
- const r=await plain.newPage();await r.goto(url);assert.equal(await r.getByRole('button',{name:/^Restore/}).count(),1);await restore(r);assert.equal(await field(r,'f_name').inputValue(),'SYNTHETIC BROWSER TAB');await plain.close();
+ const r=await plain.newPage();await r.goto(url);await restore(r);assert.match(await r.locator('#shiftStatus').innerText(),/^Restored your shift/);assert.equal(await field(r,'f_name').inputValue(),'SYNTHETIC BROWSER TAB');await plain.close();
 });
 
 test('Standard standalone display-mode detection enables durable recovery',async(p,c,url,browser)=>{

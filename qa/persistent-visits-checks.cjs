@@ -6,7 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, restoreShift, askBeforeRestoring} = require('./form-fixtures.cjs');
 
 const root = path.resolve(__dirname, '..');
 const draftKey = 'hvnb_current_app_draft';
@@ -18,7 +18,7 @@ const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
 const field = (page, id, n = 0) => patient(page, n).locator('[data-local-id="' + id + '"]');
 const saved = page => page.evaluate(key => JSON.parse(localStorage.getItem(key) || 'null'), draftKey);
 const office = page => page.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_office') || '[]'));
-const restore = page => page.getByRole('button', {name:/^Restore (this visit|all)/}).click();
+const restore = page => restoreShift(page);
 const checkpoint = async page => {
   // Blur commits the last input; wait for the real autosave instead of relying on pagehide.
   await page.locator('#houseHeading').focus();
@@ -121,6 +121,8 @@ for (const installed of [false, true]) {
     await checkpoint(page);
     await page.close();
     const reopened = await context.newPage();
+    // Start fresh is on the Restore question, which a browser without BroadcastChannel still shows.
+    await askBeforeRestoring(reopened);
     await reopened.goto(url);
     await reopened.getByRole('button', {name:'Start fresh', exact:true}).click();
     assert.equal(await field(reopened, 'f_name').inputValue(), '');

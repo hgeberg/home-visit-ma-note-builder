@@ -1,13 +1,13 @@
 /* Recent-antibiotics workflow: isolated browser profiles and synthetic history. */
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse} = require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse, restoreShift, askBeforeRestoring} = require('./qa/form-fixtures.cjs');
 const tests=[],test=(name,run)=>tests.push({name,run});
 const patient=(p,n=0)=>p.locator('.patient').nth(n);
 const field=(p,id,n=0)=>patient(p,n).locator('[data-local-id="'+id+'"]');
 const choice=(p,value,n=0)=>patient(p,n).locator('[data-choice="abx"][data-v="'+value+'"]');
 const output=(p,n=0)=>field(p,'output',n).inputValue();
-const restore=p=>p.getByRole('button',{name:/^Restore (this visit|all)/}).click();
+const restore=p=>restoreShift(p);
 async function flush(p){await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));return p.evaluate(()=>JSON.parse(sessionStorage.getItem('hvnb_current_draft')));}
 async function seed(p,n=0){await field(p,'f_name',n).fill('SYNTHETIC ANTIBIOTIC '+n);await field(p,'f_dob',n).fill('01/01/2000');await field(p,'f_inspic',n).check();}
 
@@ -119,7 +119,8 @@ test('A previously saved renamed affirmative choice retains history and missing-
 test('Legacy saved binary choices gain their meaning while invalid saved semantics fall back safely',async p=>{
  const layout=defaultLayout(),abx=layout.sections.flatMap(s=>s.fields).find(f=>f.id==='abx');abx.opts=['No','Taken'];delete abx.yesValue;await installSavedLayout(p,layout);
  await choice(p,'Taken').click();assert.equal(await field(p,'f_abx_name').isVisible(),true);
- abx.yesValue='Removed option';await installSavedLayout(p,layout);
+ // Keep the Restore question open so the blank form shows how the broken saved layout loads.
+ await askBeforeRestoring(p);abx.yesValue='Removed option';await installSavedLayout(p,layout);
  assert.match(await field(p,'layoutWarning').innerText(),/saved layout could not be loaded/);assert.equal(await choice(p,'Yes').count(),1);
  assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('hvnb_current_layout')).sections.flatMap(s=>s.fields).find(f=>f.id==='abx').yesValue),'Removed option');
 });

@@ -1,7 +1,7 @@
 /* House navigation: isolated Chrome contexts with synthetic patients only. */
 const fs = require('node:fs'), http = require('node:http'), assert = require('node:assert/strict');
 const {chromium, launchOptions} = require('./qa/browser.cjs');
-const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift} = require('./qa/form-fixtures.cjs');
+const {acknowledgeCopyWarning, answerClearQuestion, pressNewHouse, pressClearShift, restoreShift} = require('./qa/form-fixtures.cjs');
 const tests = [], test = (name, run) => tests.push({name, run});
 const patient = (p, n=0) => p.locator('.patient').nth(n);
 const field = (p, id, n=0) => patient(p,n).locator('[data-local-id="'+id+'"]');
@@ -25,7 +25,7 @@ async function openPatient(p, name){
   if(!await p.locator('#patientNavigator').evaluate(el=>el.open)) await p.locator('#patientNavSummary').click();
   await p.locator('#patientJumps').getByRole('button',{name,exact:true}).click();
 }
-async function restore(p){await p.getByRole('button',{name:/^Restore (this visit|all)/}).click();}
+async function restore(p){await restoreShift(p);}
 async function copy(p,n=0){await field(p,'copyBtn',n).click();await acknowledgeCopyWarning(p);await field(p,'sentBanner',n).waitFor({state:'visible'});}
 
 test('Patient list starts collapsed; adding patients waits for a field tap before typing',async p=>{
@@ -171,7 +171,11 @@ test('Collapse controls affect the current house and opening history expands its
 
 test('Clear shift removes every house and starts one blank page with history collapsed',async(p,c,url)=>{
   await seed(p,'SYNTHETIC ALPHA');await pressNewHouse(p);await seed(p,'SYNTHETIC BETA',1);
-  const q=await c.newPage();await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).click();await seed(q,'SYNTHETIC OTHER TAB');
+  const q=await c.newPage();await q.goto(url);await q.getByRole('button',{name:'Start fresh',exact:true}).waitFor();
+  // The first tab saves once more after the other tab read the shift, so the other tab's Start fresh cannot
+  // replace it and the first tab can still clear the shift. Without this the order depended on timing.
+  await field(p,'f_symptoms',1).fill('SYNTHETIC later edit');await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));
+  await q.getByRole('button',{name:'Start fresh',exact:true}).click();await seed(q,'SYNTHETIC OTHER TAB');
   await p.locator('#patientNavSummary').click();
   await pressClearShift(p);await p.locator('#confirmClearShift').click();
   await answerClearQuestion(p);

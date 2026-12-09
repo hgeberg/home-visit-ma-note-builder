@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {pressNewHouse} = require('./form-fixtures.cjs');
+const {pressNewHouse,restoreShift} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const checks = [];
 const test = (name, run, options = {}) => checks.push({ name, run, ...options });
@@ -117,7 +117,7 @@ test('House patient navigation resumes each of three separate forms at its last 
   assert.equal(await local(page, 'f_weight', 2).inputValue(), '158');
   await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
   await page.reload();
-  await page.getByRole('button', {name:'Restore all 3 patients', exact:true}).click();
+  await restoreShift(page);
   await jumpToField(page, 'SYNTHETIC NAV GAMMA', 'f_weight', 2);
   await jumpToField(page, 'SYNTHETIC NAV BETA', 'f_k_confirm', 1);
   await jumpToField(page, 'SYNTHETIC NAV ALPHA', 'f_weight');
@@ -338,7 +338,7 @@ test('Phone New house cannot bypass an unread saved draft and becomes usable aft
   assert.equal(await page.evaluate(() => window.syntheticReadDraft() === window.syntheticSavedDraft), true, 'Unread saved answers remain unchanged');
   await page.evaluate(() => window.syntheticFailDraftRead = false);
   await page.locator('#retryDraftRead').click();
-  await page.getByRole('button', {name:'Restore this visit', exact:true}).click();
+  await restoreShift(page);
   assert.equal(await local(page, 'f_name').inputValue(), 'SYNTHETIC UNREAD PHONE DRAFT');
   await button.click();assert.match(await page.locator('#houseHeading').innerText(),/^House 2(?: · |$)/);
 });

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
+const {restoreShift} = require('./form-fixtures.cjs');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const url = 'https://rapid-lab-audit.test/app/';
@@ -157,7 +158,7 @@ test('New scoped answers survive reopening, while legacy answers remain availabl
   await field(page, 'f_strep_lab_requested').check();
   await checkpoint(page);
   await page.reload();
-  await page.getByRole('button', {name:'Restore this visit', exact:true}).click();
+  await restoreShift(page);
   assert.equal(await awareness(page, 'strep', 'Aware').getAttribute('aria-checked'), 'true');
   assert.equal(await field(page, 'f_strep_lab_requested').isChecked(), true);
 
@@ -172,7 +173,7 @@ test('New scoped answers survive reopening, while legacy answers remain availabl
     sessionStorage.removeItem('hvnb_current_draft');
   }, old);
   await restored.goto(url);
-  await restored.getByRole('button', {name:'Restore this visit', exact:true}).click();
+  await restoreShift(restored);
   assert.equal(await awareness(restored, 'strep', 'Unaware').getAttribute('aria-checked'), 'false');
   assert.equal(await field(restored, 'f_strep_lab_requested').isChecked(), false);
   await restored.getByText('Preserved answers (2)', {exact:true}).click();

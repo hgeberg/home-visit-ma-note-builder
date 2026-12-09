@@ -2,7 +2,7 @@
 // Form editing is retired. Exercise visits and forms saved by earlier releases.
 const fs=require('node:fs'),http=require('node:http'),path=require('node:path'),assert=require('node:assert/strict');
 const {chromium,launchOptions}=require('./qa/browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse}=require('./qa/form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse, restoreShift}=require('./qa/form-fixtures.cjs');
 const source=fs.readFileSync(path.join(__dirname,'index.html'));
 const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html');res.end(source)});
 const results=[],fid=(p,id)=>p.locator('[data-local-id="'+id+'"]');
@@ -30,7 +30,7 @@ async function main(){
    assert.match(await p.evaluate(()=>window.copied),/SYNTHETIC MEDICINE, Last week/);
    await p.locator('#appendPatient').click();await pressNewHouse(p);await noEditor(p);
    await p.locator('#view-office').click();assert.equal(await p.locator('.office-patient').count(),1);await noEditor(p);
-   await flush(p);await p.reload();await p.getByRole('button',{name:'Restore all 3 patients',exact:true}).click();
+   await flush(p);await p.reload();await restoreShift(p);
    assert.equal(await p.locator('.patient').count(),3);assert.equal(await fid(p.locator('.patient').first(),'f_abx_name').inputValue(),'SYNTHETIC MEDICINE');await noEditor(p);
   });
   await run('DOB formats and calendar warnings still work',async p=>{
@@ -42,7 +42,7 @@ async function main(){
   await run('Existing custom forms retain labels, extra answers and patient isolation',async p=>{
    const saved=defaultLayout();find(saved,'symptoms').label='Current concerns';saved.sections[0].fields.push(field('legacy_extra'));await installSavedLayout(p,saved);
    for(let i=0;i<2;i++){if(i)await p.locator('#appendPatient').click();const q=p.locator('.patient').nth(i);await fid(q,'f_name').fill('SYNTHETIC '+i);await fid(q,'f_symptoms').fill('Concerns '+i);await fid(q,'f_legacy_extra').fill('Retained answer '+i);const text=await fid(q,'output').inputValue();assert.match(text,new RegExp('Current concerns: Concerns '+i));assert.match(text,new RegExp('Retained answer '+i));}
-   await flush(p);await p.reload();await p.getByRole('button',{name:'Restore all 2 patients',exact:true}).click();assert.equal(await fid(p.locator('.patient').nth(1),'f_legacy_extra').inputValue(),'Retained answer 1');await noEditor(p);
+   await flush(p);await p.reload();await restoreShift(p);assert.equal(await fid(p.locator('.patient').nth(1),'f_legacy_extra').inputValue(),'Retained answer 1');await noEditor(p);
   });
   await run('Invalid saved form definitions fall back without overwriting stored bytes',async p=>{
    const cases=['{broken',layout([field('a','choice',{opts:'yes'})]),layout([field('a'),field('a')]),
@@ -58,7 +58,7 @@ async function main(){
   });
   await run('Draft snapshots retain custom answers when another tab changes its saved form',async p=>{
    const saved=defaultLayout();saved.sections[0].fields.push(field('legacy_extra'));await installSavedLayout(p,saved);await seed(p);await fid(p,'f_legacy_extra').fill('SYNTHETIC IMPORTANT ANSWER');await flush(p);
-   await p.evaluate(l=>localStorage.setItem('hvnb_current_layout',JSON.stringify(l)),defaultLayout());await p.reload();await p.getByRole('button',{name:'Restore this visit',exact:true}).click();assert.equal(await fid(p,'f_legacy_extra').inputValue(),'SYNTHETIC IMPORTANT ANSWER');assert.match(await fid(p,'output').inputValue(),/SYNTHETIC IMPORTANT ANSWER/);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('hvnb_current_layout')).sections[0].fields.some(f=>f.id==='legacy_extra')),false);await noEditor(p);
+   await p.evaluate(l=>localStorage.setItem('hvnb_current_layout',JSON.stringify(l)),defaultLayout());await p.reload();await restoreShift(p);assert.equal(await fid(p,'f_legacy_extra').inputValue(),'SYNTHETIC IMPORTANT ANSWER');assert.match(await fid(p,'output').inputValue(),/SYNTHETIC IMPORTANT ANSWER/);assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('hvnb_current_layout')).sections[0].fields.some(f=>f.id==='legacy_extra')),false);await noEditor(p);
   });
   await run('Saved custom choices and test subtypes retain their meaning',async p=>{
    const saved=defaultLayout(),exposure=find(saved,'exposure'),aware=find(saved,'aware');exposure.opts=['No','Certainly','Unknown'];exposure.detail.on='Certainly';aware.opts=['Aware','Not yet aware'];aware.unawareValue='Not yet aware';find(saved,'tests').items.find(it=>it.id==='flu').sub=['X','Y'];
