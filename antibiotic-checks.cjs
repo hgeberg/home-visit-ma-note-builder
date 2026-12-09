@@ -12,8 +12,8 @@ async function flush(p){await p.evaluate(()=>window.dispatchEvent(new Event('pag
 async function seed(p,n=0){await field(p,'f_name',n).fill('SYNTHETIC ANTIBIOTIC '+n);await field(p,'f_dob',n).fill('01/01/2000');await field(p,'f_inspic',n).check();}
 
 const ANTIBIOTICS=[['Amoxicillin','Amoxil'],['Penicillin V',''],['Cephalexin','Keflex'],['Zpack','Azithromycin, Zithromax'],['Augmentin','Amoxicillin-clavulanate'],['Cefdinir','Omnicef'],['Doxycycline','Doxy'],['Bactrim','Septra, Sulfa'],['Clindamycin','Cleocin']];
-const shortcut=(p,name,n=0)=>patient(p,n).locator('[data-field="abx_name"] .chip[data-v="'+name+'"]');
-const shortcuts=(p,n=0)=>patient(p,n).locator('[data-field="abx_name"] .chip').evaluateAll(chips=>chips.map(c=>[c.dataset.v,c.querySelector('.chip-aka')?.textContent||'',c.getAttribute('aria-label')||c.textContent]));
+const shortcut=(p,name,n=0)=>patient(p,n).locator('.chip[data-for="abx_name"][data-v="'+name+'"]');
+const shortcuts=(p,n=0)=>patient(p,n).locator('.chip[data-for="abx_name"]').evaluateAll(chips=>chips.map(c=>[c.dataset.v,c.querySelector('.chip-aka')?.textContent||'',c.getAttribute('aria-label')||c.textContent]));
 const expected=list=>list.map(([name,aka])=>[name,aka,aka?name+' ('+aka+')':name]);
 
 test('Yes reveals which and when with nine shortcuts and their other names; No hides and excludes retained details',async p=>{
@@ -117,6 +117,28 @@ test('A form already updated in v9.7.1 keeps antibiotic buttons that were remove
  await installSavedLayout(p,layout);await seed(p);await choice(p,'Yes').click();
  assert.equal(layout.antibioticPresetsVersion,1,'New forms record the update');
  assert.deepEqual(await shortcuts(p),expected([['Amoxicillin',''],['Zpack','']]));
+});
+
+test('The antibiotic shortcuts run under both boxes on an iPad and sit under Which antibiotic? on a phone',async p=>{
+  await seed(p);await choice(p,'Yes').click();
+  const boxes=()=>patient(p).evaluate(el=>{
+    const box=node=>{const r=node.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};};
+    const chips=[...el.querySelectorAll('.chip[data-for="abx_name"]')].map(box);
+    return {name:box(el.querySelector('[data-local-id="f_abx_name"]')),when:box(el.querySelector('[data-local-id="f_abx_when"]')),whenLabel:box(el.querySelector('[data-label-of="abx_when"]')),chips};
+  });
+  for(const width of [820,768,1280]){
+    await p.setViewportSize({width,height:1000});const g=await boxes();
+    assert.ok(Math.abs(g.name.top-g.when.top)<1,width+': the two boxes share a row '+JSON.stringify(g));
+    assert.ok(g.chips.every(c=>c.top>=g.name.bottom&&c.top>=g.when.bottom),width+': the shortcuts start below both boxes');
+    assert.ok(g.chips.some(c=>c.left>=g.when.left-1),width+': the shortcuts also use the space under When?');
+    assert.ok(Math.max(...g.chips.map(c=>c.right))<=g.when.right+1,width+': the shortcuts stay inside the form');
+  }
+  for(const width of [390,320]){
+    await p.setViewportSize({width,height:900});const g=await boxes();
+    assert.ok(g.chips.every(c=>c.top>=g.name.bottom&&c.bottom<=g.whenLabel.top),width+': the shortcuts sit between Which antibiotic? and When? '+JSON.stringify(g));
+  }
+  await choice(p,'No').click();
+  assert.equal(await patient(p).locator('.field-pair').isVisible(),false,'No hides the boxes and the shortcuts together');
 });
 
 test('Conditional fields and buttons fit mobile and desktop widths',async p=>{
