@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.7.0">
+<meta name="note-builder-version" content="v9.7.1">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -274,6 +274,10 @@ textarea.inp{min-height:84px;resize:vertical}
   padding:8px 13px;font-size:14px;font-weight:650;cursor:pointer;min-height:40px;line-height:1.2
 }
 .chip[aria-pressed="true"],.chip[aria-checked="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.chip.has-aka{padding-block:6px;border-radius:16px;text-align:left}
+.chip-name,.chip-aka{display:block}
+.chip-aka{margin-top:1px;font-size:11.5px;font-weight:600;line-height:1.15;color:var(--muted)}
+.chip[aria-pressed="true"] .chip-aka{color:inherit}
 .chip.pos[aria-checked="true"]{background:var(--pos);border-color:var(--pos);color:var(--fill-ink)}
 .chip.neg[aria-checked="true"]{background:var(--neg);border-color:var(--neg);color:var(--fill-ink)}
 
@@ -449,7 +453,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.7.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.7.1</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -1155,7 +1159,7 @@ function ageText(age){
 /* ---------- default layout ---------- */
 
 function defaultLayout(){
-  return { v: 4, base: DEFAULT_BASE, pharmacyPresetsVersion:1, recentAntibioticsVersion:1, symptomPresetsVersion:1, exposurePresetsVersion:1, allergyPresetsVersion:1, heightFieldsVersion:1, njGuidelinesVersion:1, sections: [
+  return { v: 4, base: DEFAULT_BASE, pharmacyPresetsVersion:1, recentAntibioticsVersion:1, antibioticPresetsVersion:1, symptomPresetsVersion:1, exposurePresetsVersion:1, allergyPresetsVersion:1, heightFieldsVersion:1, njGuidelinesVersion:1, sections: [
     { id:'s_door', tab:'visit', title:'At the door', fields:[
       { id:'name', type:'text', label:'Patient', outAlt:{ when:'added', out:'Added patient' }, ph:'Full name, spelled right', cap:'words', req:true },
       { id:'dob', type:'dob', label:'DOB', req:true },
@@ -1303,11 +1307,18 @@ function utiChecklistFields(){
   ];
 }
 
+// The first four are the original shortcuts; the rest are common outpatient antibiotics added in v9.7.1.
+// `aka` lists other names families say, not clinical abbreviations. It shows in small letters under
+// the button; the note always gets the button's own name.
+const ANTIBIOTIC_PRESETS = [
+  {v:'Amoxicillin', aka:'Amoxil'}, {v:'Penicillin V'}, {v:'Cephalexin', aka:'Keflex'}, {v:'Zpack', aka:'Azithromycin, Zithromax'},
+  {v:'Augmentin', aka:'Amoxicillin-clavulanate'}, {v:'Cefdinir', aka:'Omnicef'}, {v:'Doxycycline', aka:'Doxy'}, {v:'Bactrim', aka:'Septra, Sulfa'}, {v:'Clindamycin', aka:'Cleocin'}
+];
 function recentAntibioticFields(){
   return [
     {id:'abx', type:'choice', label:'Recent antibiotics', opts:['No','Yes'], yesValue:'Yes'},
     {id:'abx_name', type:'text', label:'Which antibiotic?', out:'Recent antibiotic', ph:'Antibiotic name', when:'recentAntibiotics', req:true,
-      chips:chips('Amoxicillin, Penicillin V, Cephalexin, Zpack')},
+      chips:ANTIBIOTIC_PRESETS.map(preset => ({...preset, m:'fill'}))},
     {id:'abx_when', type:'text', label:'When?', out:'When taken', ph:'Dates taken, or how long ago', when:'recentAntibiotics', req:true}
   ];
 }
@@ -1528,6 +1539,20 @@ function normalizeLayout(){
       section.fields.splice(index, 1, ...fields.filter(f => f.id === 'abx' || !fieldById(f.id)));
     }
     L.recentAntibioticsVersion = 1;
+  }
+  // Saved forms gain the five antibiotics added in v9.7.1 and the other names under matching buttons.
+  // Buttons removed or renamed on the device before then stay as they were.
+  if(L.antibioticPresetsVersion !== 1){
+    const antibiotic = fieldById('abx_name');
+    if(antibiotic && ['text', 'textarea'].includes(antibiotic.type)){
+      antibiotic.chips = antibiotic.chips || [];
+      ANTIBIOTIC_PRESETS.forEach((preset, index) => {
+        const chip = antibiotic.chips.find(c => norm(c.v) === norm(preset.v));
+        if(chip){ if(preset.aka && !chip.aka) chip.aka = preset.aka; }
+        else if(index >= 4) antibiotic.chips.push({...preset, m:'fill'});
+      });
+    }
+    L.antibioticPresetsVersion = 1;
   }
   if(L.pharmacyPresetsVersion !== 1){
     const pharmacy = fieldById('pharmacy');
@@ -2473,7 +2498,11 @@ function shortcutReplacesAnswer(f, entered, value){
 function shortcutRow(f, inp, data){
   const row = h('div', {class:'chips', data});
   for(const c of f.chips){
-    row.append(h('button', {type:'button', class:'chip', text:c.v, 'aria-pressed':'false', data:{for:f.id, v:c.v, mode:c.m}, onclick:() => {
+    // Another common name, if the form gives one, sits in small letters under the button's name.
+    const aka = typeof c.aka === 'string' ? c.aka.trim() : '';
+    const label = aka ? [h('span', {class:'chip-name', text:c.v}), h('small', {class:'chip-aka', text:aka})] : [];
+    row.append(h('button', {type:'button', class:aka ? 'chip has-aka' : 'chip', text:aka ? null : c.v, 'aria-label':aka ? c.v + ' (' + aka + ')' : null,
+      'aria-pressed':'false', data:{for:f.id, v:c.v, mode:c.m}, onclick:() => {
       const apply = () => {
         const cur = String(V[f.id] || '');
         V[f.id] = c.m === 'add' ? listToggle(cur, c.v) : (norm(cur) === norm(c.v) ? '' : c.v);
@@ -2487,7 +2516,7 @@ function shortcutRow(f, inp, data){
           h('div', {class:'overnight-tests', text:entered.length > 240 ? entered.slice(0, 240) + '…' : entered}),
           'Choosing ' + c.v + ' removes it and enters “' + c.v + '” instead.'],
         buttons:[{label:'Keep what is entered', kind:'primary'}, {label:'Replace with ' + c.v, kind:'danger', on:apply}]});
-    }}));
+    }}, ...label));
   }
   return row;
 }
