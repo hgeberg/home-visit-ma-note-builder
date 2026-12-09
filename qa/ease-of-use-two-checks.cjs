@@ -64,6 +64,50 @@ test('Still to do lists what Copy would ask about, jumps to each box, and goes a
   assert.equal(await field(page, 'todoCard').isVisible(), false, 'A copied visit no longer shows the list');
 });
 
+// The iPad keyboard shrinks the visible area without resizing the page, as the message rail checks mock it.
+const panel = (page, index = 0) => patient(page, index).evaluate(el => {
+  const box = node => { const r = node.getBoundingClientRect(); return {top:r.top, bottom:r.bottom, height:r.height}; };
+  const rail = el.querySelector('.message-rail'), copy = el.querySelector('[data-local-id="copyBtn"]'), c = copy.getBoundingClientRect();
+  return {rail:box(rail), output:box(el.querySelector('[data-local-id="output"]')), actions:box(rail.querySelector(':scope > .actions')),
+    lastTodo:box(el.querySelector('.todo-item:last-child') || rail), scrolls:rail.scrollHeight > rail.clientHeight + 1,
+    copyFree:copy.contains(document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2)), visible:visualViewport.offsetTop + visualViewport.height};
+});
+async function keyboardHeight(page, height){
+  await page.evaluate(height => { Object.assign(window.__viewport, {height, offsetTop:0}); window.__viewport.dispatchEvent(new Event('resize')); }, height);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+function messageAndButtonsShow(g, label, least){
+  assert.ok(g.output.height >= least - 0.5, label + ': the message keeps its smallest size ' + JSON.stringify(g));
+  assert.ok(g.output.bottom <= g.actions.top + 1, label + ': the message does not run under the buttons ' + JSON.stringify(g));
+  assert.ok(g.actions.top >= g.rail.top && g.actions.bottom <= g.rail.bottom + 1 && g.rail.bottom <= g.visible + 1, label + ': the buttons stay in view ' + JSON.stringify(g));
+  assert.equal(g.copyFree, true, label + ': nothing covers Copy message');
+}
+
+test('With the keyboard open, Still to do never pushes the Teams message or Copy out of view', async page => {
+  await field(page, 'f_name').fill('SYNTHETIC KEYBOARD TODO');
+  await rapid(page, 'strep', 'Positive');
+  await rapid(page, 'flu');
+  await field(page, 'tagLine').waitFor({state:'visible'});
+  const items = await todo(page);
+  assert.ok(items.length >= 7, 'A long list: ' + items.join(' | '));
+  await field(page, 'f_symptoms').evaluate(el => el.scrollIntoView({block:'start'}));
+  await field(page, 'f_symptoms').focus();
+  await keyboardHeight(page, 760);
+  let g = await panel(page);
+  messageAndButtonsShow(g, 'iPad keyboard', 80);
+  assert.equal(g.scrolls, true, 'The rest of the list continues inside the panel');
+  await patient(page).locator('.message-rail').evaluate(el => { el.scrollTop = el.scrollHeight; });
+  g = await panel(page);
+  assert.ok(g.lastTodo.top >= g.rail.top - 1 && g.lastTodo.bottom <= g.rail.bottom + 1, 'Scrolling the panel reaches the last line ' + JSON.stringify(g));
+  await patient(page).locator('.message-rail').evaluate(el => { el.scrollTop = 0; });
+  await keyboardHeight(page, 350);
+  assert.equal(await field(page, 'todoCard').isVisible(), false, 'A short screen keeps only the message and its buttons');
+  messageAndButtonsShow(await panel(page), 'short screen', 40);
+  await keyboardHeight(page, 1180);
+  assert.equal(await field(page, 'todoCard').isVisible(), true, 'The list comes back when the keyboard closes');
+  messageAndButtonsShow(await panel(page), 'keyboard closed', 80);
+}, {keyboard:true});
+
 test('Patients Seen shows one short row per patient with age, house, time and tags, and counts what is still open', async page => {
   await field(page, 'f_name').fill('Cohen, Sarah');
   await field(page, 'f_dob').fill('05012019');
@@ -197,6 +241,12 @@ test('A same-day reload restores the shift by itself and returns to the last box
         : route.abort());
       await context.addInitScript(() => {
         Object.defineProperty(navigator, 'clipboard', {value:{writeText:() => Promise.resolve()}});
+      });
+      if(entry.keyboard) await context.addInitScript(() => {
+        const viewport = new EventTarget();
+        Object.assign(viewport, {width:innerWidth, height:innerHeight, offsetTop:0, offsetLeft:0, scale:1});
+        Object.defineProperty(window, 'visualViewport', {configurable:true, value:viewport});
+        window.__viewport = viewport;
       });
       const errors = [];
       context.on('page', page => page.on('pageerror', error => errors.push(error.message)));

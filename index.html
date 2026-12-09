@@ -344,10 +344,14 @@ textarea.inp{min-height:84px;resize:vertical}
   .visit-workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,30vw,350px);align-items:start;gap:24px}
   .message-rail{
     position:sticky;top:calc(var(--visit-sticky-height) + var(--message-viewport-top,0px) + 12px + env(safe-area-inset-top,0px));
-    max-height:min(var(--message-room,100dvh),calc(var(--message-viewport-height,100dvh) - var(--visit-sticky-height) - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+    --message-rail-max:min(var(--message-room,100dvh),calc(var(--message-viewport-height,100dvh) - var(--visit-sticky-height) - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)));
+    max-height:var(--message-rail-max);
     display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior-y:contain;scrollbar-width:thin;
   }
-  .message-card{display:flex;flex-direction:column;flex:0 1 auto;min-height:0;margin:0;overflow:hidden}
+  /* The message shrinks first when the panel is short, but never below its smallest readable size
+     (--message-floor, measured by updateMessageViewport) while the copy buttons still fit. Still to do
+     and When you post then continue below the buttons, inside the panel's own scroll. */
+  .message-card{display:flex;flex-direction:column;flex:0 1 auto;min-height:max(0px,min(var(--message-floor,0px),calc(var(--message-rail-max) - var(--message-actions,0px))));margin:0;overflow:hidden}
   .message-card>.sec-title,.message-card>.tagline,.message-hint,.message-rail>.actions{flex:none}
   .message-card>.tagline{max-height:80px;overflow:auto}
   .message-rail .out-wrap{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
@@ -357,8 +361,10 @@ textarea.inp{min-height:84px;resize:vertical}
   .message-rail .message-new-house{display:block;grid-column:1/-1}
   .message-rail .actions .btn{font-size:14px}
   .message-rail>.post-checks,.message-rail>.todo-card{flex:none}
-  :root[data-message-compact] .todo-list{max-height:132px;overflow:auto}
-  :root[data-message-compact] .post-checks .small{display:none}
+  /* With the keyboard open on a short screen there is only room for the message and its buttons.
+     The tag line, Still to do and When you post come back as soon as the keyboard closes. */
+  :root[data-message-compact] .message-rail>:is(.post-checks,.todo-card),
+  :root[data-message-compact] .message-card>.tagline,
   :root[data-message-compact] .message-hint{display:none}
   :root[data-message-compact] .message-card>.sec-title{padding-top:10px}
   :root[data-message-compact] .message-rail .out-wrap{padding:8px 12px 12px}
@@ -377,7 +383,7 @@ textarea.inp{min-height:84px;resize:vertical}
   .visit-main .grid>.field:is([data-field="dob"],[data-field="temp"],[data-field="o2"],[data-field="hr"]){grid-column:span 2}
   .visit-main .grid>.field:is([data-field="duration"],[data-field="exposure"],[data-field="allergies"],[data-field="history"],[data-field="meds"],[data-field="abx_name"],[data-field="abx_when"],[data-field="bp"],[data-field="weight"],[data-field="pharmacy"],[data-field="formpref"]){grid-column:span 3}
 }
-@media print{.visit-workspace{display:block}.message-rail{position:static;max-height:none;overflow:visible}.message-card{display:block}.message-rail .out-wrap{display:block}.message-rail .output{max-height:none}}
+@media print{.visit-workspace{display:block}.message-rail{position:static;max-height:none;overflow:visible}.message-card{display:block;min-height:0}.message-rail .out-wrap{display:block}.message-rail .output{max-height:none}}
 @media print{.workspace-tools,.tabs{position:static}.house-visit-layout{display:block}.phone-house-action,.house-patient-nav{display:none}}
 
 /* Age beside the DOB, and the vitals typo check under a measurement. */
@@ -691,9 +697,30 @@ function updateMessageViewport(){
   // panel above its top boundary. Shrink the preview to the remaining form area.
   const rooms = Array.from(document.querySelectorAll('.patient:not([hidden]) .message-rail'), rail => ({
     rail,
-    height:Math.max(0, rail.previousElementSibling.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(rail).top) || 0) - 1)
+    height:Math.max(0, rail.previousElementSibling.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(rail).top) || 0) - 1),
+    ...messageFloor(rail)
   }));
-  for(const room of rooms) room.rail.style.setProperty('--message-room', room.height + 'px');
+  for(const room of rooms){
+    room.rail.style.setProperty('--message-room', room.height + 'px');
+    room.rail.style.setProperty('--message-floor', room.floor + 'px');
+    room.rail.style.setProperty('--message-actions', room.actions + 'px');
+  }
+}
+// The smallest message card that still shows its title, any tag line, the box at its least height
+// and the hint, plus the height of the buttons under it. None of these depend on the panel's height.
+function messageFloor(rail){
+  const outer = el => {
+    if(!el || !el.getClientRects().length) return 0;
+    const css = getComputedStyle(el);
+    return el.getBoundingClientRect().height + (parseFloat(css.marginTop) || 0) + (parseFloat(css.marginBottom) || 0);
+  };
+  const card = rail.querySelector('.message-card'), wrap = card?.querySelector('.out-wrap'), output = wrap?.querySelector('.output');
+  if(!output) return {floor:0, actions:0};
+  const cardCss = getComputedStyle(card), wrapCss = getComputedStyle(wrap);
+  let floor = [cardCss.borderTopWidth, cardCss.borderBottomWidth, wrapCss.paddingTop, wrapCss.paddingBottom, getComputedStyle(output).minHeight]
+    .reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
+  for(const el of [...card.children, ...wrap.children]) if(el !== wrap && el !== output) floor += outer(el);
+  return {floor:Math.ceil(floor), actions:Math.ceil(outer(rail.querySelector(':scope > .actions')))};
 }
 function scheduleMessageViewport(){
   if(!messageViewportFrame) messageViewportFrame = requestAnimationFrame(updateMessageViewport);
@@ -987,6 +1014,8 @@ const localSelector = sel => sel.replace(/#([\w-]+)/g, (_, id) => '#' + prefix +
 const lifecycle = new AbortController();
 const messageMainObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(scheduleMessageViewport) : null;
 messageMainObserver?.observe(root.querySelector('.visit-main'));
+// A tag line or a longer status changes how much of the panel the message and its buttons need.
+for(const part of root.querySelectorAll('.message-card>.tagline, .message-rail>.actions')) messageMainObserver?.observe(part);
 lifecycle.signal.addEventListener('abort', () => messageMainObserver?.disconnect(), {once:true});
 function namespaceElement(node){
   if(node.id){ node.dataset.localId = node.id; node.id = prefix + node.id; }
