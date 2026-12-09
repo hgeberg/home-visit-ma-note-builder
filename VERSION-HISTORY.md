@@ -1,5 +1,11 @@
 # Home Visit MA Note Builder versions
 
+## v9.7.1: Five more antibiotic shortcuts, with other common names (December 9, 2026)
+
+Which antibiotic? gains Augmentin, Cefdinir, Doxycycline, Bactrim and Clindamycin after Amoxicillin, Penicillin V, Cephalexin and Zpack. When an antibiotic has another name families often use, its button shows that name in small letters under its own: Pen VK, Keflex, Azithromycin, Amox-clav, Omnicef, SMX-TMP and Cleocin. The note gets the button's own name, and VoiceOver reads both, as in Cephalexin (Keflex). Forms saved on the device gain the five new buttons after their own and the other names under matching buttons. A button removed or renamed on the device before the update stays that way, and the form records the update so later changes are kept.
+
+Validation: `antibiotic-checks.cjs` checks the nine buttons in order, their other names and spoken labels, and a saved form before and after the update.
+
 ## v9.7.0: A Still to do list, a shorter Patients Seen, same-house shortcuts, and a reload that restores by itself (December 9, 2026)
 
 Under Copy message, a Still to do card lists what Copy would ask about and updates as you type: a missing DOB or vital, a result, type or awareness not marked, a missing detail such as what the exposure was, a rapid test without a matching lab, and an unticked insurance card picture. Each line is a button that jumps to its box: a test line goes to its first unanswered choice, a lab warning to Labs collected/sent. A missing vital reads not entered here; Copy still offers Unable to obtain and Pt refused. The card hides when nothing is left and while the copied message is unchanged. When the keyboard leaves the panel short, the Teams message keeps its smallest readable size and the buttons stay in view: Still to do and When you post continue below the buttons inside the panel's own scroll. When there is only room for the message and its buttons (a visible height under 430 px), the tag line, Still to do and When you post wait until the keyboard closes.

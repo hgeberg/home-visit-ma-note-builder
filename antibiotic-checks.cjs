@@ -11,16 +11,23 @@ const restore=p=>restoreShift(p);
 async function flush(p){await p.evaluate(()=>window.dispatchEvent(new Event('pagehide')));return p.evaluate(()=>JSON.parse(sessionStorage.getItem('hvnb_current_draft')));}
 async function seed(p,n=0){await field(p,'f_name',n).fill('SYNTHETIC ANTIBIOTIC '+n);await field(p,'f_dob',n).fill('01/01/2000');await field(p,'f_inspic',n).check();}
 
-test('Yes reveals which and when with four shortcuts; No hides and excludes retained details',async p=>{
+const ANTIBIOTICS=[['Amoxicillin',''],['Penicillin V','Pen VK'],['Cephalexin','Keflex'],['Zpack','Azithromycin'],['Augmentin','Amox-clav'],['Cefdinir','Omnicef'],['Doxycycline',''],['Bactrim','SMX-TMP'],['Clindamycin','Cleocin']];
+const shortcut=(p,name,n=0)=>patient(p,n).locator('[data-field="abx_name"] .chip[data-v="'+name+'"]');
+const shortcuts=(p,n=0)=>patient(p,n).locator('[data-field="abx_name"] .chip').evaluateAll(chips=>chips.map(c=>[c.dataset.v,c.querySelector('.chip-aka')?.textContent||'',c.getAttribute('aria-label')||c.textContent]));
+const expected=list=>list.map(([name,aka])=>[name,aka,aka?name+' ('+aka+')':name]);
+
+test('Yes reveals which and when with nine shortcuts and their other names; No hides and excludes retained details',async p=>{
   await seed(p);
   assert.equal(await patient(p).locator('[data-field="abx"] [role="radio"]').count(),2);
   assert.equal(await field(p,'f_abx_name').isVisible(),false);assert.equal(await field(p,'f_abx_when').isVisible(),false);
   await choice(p,'Yes').click();
   assert.equal(await field(p,'f_abx_name').isVisible(),true);assert.equal(await field(p,'f_abx_when').isVisible(),true);
   assert.equal(await p.evaluate(()=>document.activeElement.matches('input,textarea')),false);
-  for(const name of ['Amoxicillin','Penicillin V','Cephalexin','Zpack']){
-    await patient(p).locator('[data-field="abx_name"]').getByRole('button',{name,exact:true}).click();
-    assert.equal(await field(p,'f_abx_name').inputValue(),name);
+  assert.deepEqual(await shortcuts(p),expected(ANTIBIOTICS),'Other names show in small letters, and spoken names include them');
+  for(const name of [...ANTIBIOTICS.map(([name])=>name).filter(name=>name!=='Zpack'),'Zpack']){
+    await shortcut(p,name).click();
+    assert.equal(await field(p,'f_abx_name').inputValue(),name,'The note gets the button name only');
+    assert.equal(await shortcut(p,name).getAttribute('aria-pressed'),'true');
     assert.match(await output(p),new RegExp('Recent antibiotics: '+name));
     assert.equal(await p.evaluate(()=>document.activeElement.matches('input,textarea')),false);
   }
@@ -91,6 +98,25 @@ test('Saved layouts gain the workflow without removing unrelated customization',
   await choice(q,'Yes').click();await field(q,'f_abx_name').fill('Custom history medicine');await field(q,'f_abx_when').fill('Last week');await flush(q);
   await q.reload();await restore(q);assert.equal(await field(q,'f_abx_name').inputValue(),'Custom history medicine');
   assert.equal(await q.getByRole('heading',{name:'SYNTHETIC CUSTOM SECTION',exact:true}).count(),1);
+});
+
+test('A form saved before v9.7.1 gains the five new antibiotics and the other names once, keeping its own buttons',async p=>{
+ const layout=defaultLayout(),name=layout.sections.flatMap(s=>s.fields).find(f=>f.id==='abx_name');
+ delete layout.antibioticPresetsVersion;
+ name.chips=[{v:'Amoxicillin',m:'fill'},{v:'Zpack',m:'fill'},{v:'SYNTHETIC CUSTOM',m:'fill'},{v:'cephalexin',m:'fill',aka:'Own note'},{v:'augmentin',m:'fill'}];
+ await installSavedLayout(p,layout);await seed(p);await choice(p,'Yes').click();
+ assert.deepEqual(await shortcuts(p),expected([['Amoxicillin',''],['Zpack','Azithromycin'],['SYNTHETIC CUSTOM',''],['cephalexin','Own note'],['augmentin','Amox-clav'],['Cefdinir','Omnicef'],['Doxycycline',''],['Bactrim','SMX-TMP'],['Clindamycin','Cleocin']]),
+  'New antibiotics follow the saved ones; a removed Penicillin V stays removed and an edited other name stays');
+ await shortcut(p,'Cefdinir').click();assert.equal(await field(p,'f_abx_name').inputValue(),'Cefdinir');
+ assert.match(await output(p),/Recent antibiotics: Cefdinir/);
+});
+
+test('A form already updated in v9.7.1 keeps antibiotic buttons that were removed later',async p=>{
+ const layout=defaultLayout();
+ layout.sections.flatMap(s=>s.fields).find(f=>f.id==='abx_name').chips=[{v:'Amoxicillin',m:'fill'},{v:'Zpack',m:'fill'}];
+ await installSavedLayout(p,layout);await seed(p);await choice(p,'Yes').click();
+ assert.equal(layout.antibioticPresetsVersion,1,'New forms record the update');
+ assert.deepEqual(await shortcuts(p),expected([['Amoxicillin',''],['Zpack','']]));
 });
 
 test('Conditional fields and buttons fit mobile and desktop widths',async p=>{
