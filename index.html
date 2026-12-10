@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.7.2">
+<meta name="note-builder-version" content="v9.7.3">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -462,7 +462,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.7.2</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.7.3</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -1168,7 +1168,7 @@ function ageText(age){
 /* ---------- default layout ---------- */
 
 function defaultLayout(){
-  return { v: 4, base: DEFAULT_BASE, pharmacyPresetsVersion:1, recentAntibioticsVersion:1, antibioticPresetsVersion:1, symptomPresetsVersion:1, exposurePresetsVersion:1, allergyPresetsVersion:1, heightFieldsVersion:1, njGuidelinesVersion:1, sections: [
+  return { v: 4, base: DEFAULT_BASE, pharmacyPresetsVersion:1, recentAntibioticsVersion:1, antibioticPresetsVersion:1, symptomPresetsVersion:1, exposurePresetsVersion:1, allergyPresetsVersion:1, heightFieldsVersion:1, njGuidelinesVersion:1, postedCheckVersion:1, xofluzaPregnancyVersion:1, sections: [
     { id:'s_door', tab:'visit', title:'At the door', fields:[
       { id:'name', type:'text', label:'Patient', outAlt:{ when:'added', out:'Added patient' }, ph:'Full name, spelled right', cap:'words', req:true },
       { id:'dob', type:'dob', label:'DOB', req:true },
@@ -1240,7 +1240,6 @@ function defaultLayout(){
     ]},
     { id:'k_uti', tab:'check', title:'UTI collection', fields:utiChecklistFields() },
     { id:'k_post', tab:'check', title:'When you post', fields:[
-      { id:'k_posted', type:'check', label:'Posted the message with the insurance pic' },
       { id:'k_scriptpost', type:'check', label:'Posted the script pic', when:'blood' },
       { id:'k_tagcorr', type:'check', label:'Correction: tagged the office staff', when:'correction' },
       { id:'k_tagadd', type:'check', label:'Added patient: tagged the person who posted the stop', when:'added' },
@@ -1287,7 +1286,8 @@ function vitalGuidelineFields(){
 
 function fluPreferenceFields(){
   return [
-    {id:'flu_pref', type:'choice', label:'Flu treatment preference', opts:['Tamiflu','Xofluza','Discuss with clinician','Declined'], when:'rapidFlu'},
+    // CDC does not recommend Xofluza (baloxavir) during pregnancy or while breastfeeding, so it hides then.
+    {id:'flu_pref', type:'choice', label:'Flu treatment preference', opts:['Tamiflu','Xofluza','Discuss with clinician','Declined'], when:'rapidFlu', hideOpts:{Xofluza:'nursingOrPregnant'}},
     {id:'tamiflu_form', type:'choice', label:'Tamiflu form', opts:['Capsules','Liquid'], when:'tamiflu', req:true}
   ];
 }
@@ -1339,6 +1339,7 @@ const WHEN_TEXT = {
   hasHeight:'a complete height is entered',
   rapidFlu:'Rapid flu is checked',
   tamiflu:'Rapid flu is checked and Tamiflu is the recorded preference',
+  nursingOrPregnant:'the patient is nursing or pregnant',
   strepLabConflict:'rapid strep is positive and a strep lab is selected',
   viralLabConflict:'rapid flu or COVID is positive and a matching viral lab is selected',
   strepLabNeedsReview:'a strep lab selected with positive rapid strep needs confirmation',
@@ -1384,6 +1385,7 @@ function validLayout(t){
       if(f.opts !== undefined && !strings(f.opts)) return false;
       if(f.unawareValue !== undefined && (f.type !== 'choice' || !f.opts.includes(f.unawareValue))) return false;
       if(f.yesValue !== undefined && (f.type !== 'choice' || !f.opts.includes(f.yesValue))) return false;
+      if(f.hideOpts !== undefined && (f.type !== 'choice' || !obj(f.hideOpts) || !Object.entries(f.hideOpts).every(([opt, w]) => f.opts.includes(opt) && w !== undefined && condition(w)))) return false;
       for(const key of ['detail','sub']){
         if(f[key] === undefined) continue;
         const child = f[key];
@@ -1562,6 +1564,17 @@ function normalizeLayout(){
       });
     }
     L.antibioticPresetsVersion = 1;
+  }
+  // v9.7.3: the "Posted the message with the insurance pic" tick is gone from Checklist and from under Copy.
+  if(L.postedCheckVersion !== 1){
+    for(const section of L.sections) section.fields = section.fields.filter(f => !(f.id === 'k_posted' && f.type === 'check'));
+    L.postedCheckVersion = 1;
+  }
+  // v9.7.3: Xofluza hides while Nursing / pregnant is Yes.
+  if(L.xofluzaPregnancyVersion !== 1){
+    const flu = fieldById('flu_pref');
+    if(flu?.type === 'choice' && flu.opts.includes('Xofluza') && !flu.hideOpts?.Xofluza) flu.hideOpts = {...(flu.hideOpts || {}), Xofluza:'nursingOrPregnant'};
+    L.xofluzaPregnancyVersion = 1;
   }
   if(L.pharmacyPresetsVersion !== 1){
     const pharmacy = fieldById('pharmacy');
@@ -1878,6 +1891,7 @@ function context(vals, layout = L){
   const urineCollection = did('urine', /urine|dip/i) || /urine|\b(?:ua|uc|urinalysis)\b/.test(lab);
   const anyPositive = positive.length > 0;
   const awareness = fieldById('aware', layout);
+  const pregnancy = fieldById('preg', layout);
   return {
     tempMeasurement, weightMeasurement,
     missingTemp: !tempMeasurement,
@@ -1886,6 +1900,7 @@ function context(vals, layout = L){
     hasHeight,
     rapidFlu: did('flu', /flu/i),
     tamiflu: did('flu', /flu/i) && vals.flu_pref === 'Tamiflu',
+    nursingOrPregnant: pregnancy?.type === 'choice' && vals[pregnancy.id] === (pregnancy.sub?.on || 'Yes'),
     strepLabConflict: !!strepLabScope,
     viralLabConflict: !!viralLabScope,
     strepLabNeedsReview: !!strepLabScope && vals.strep_lab_requested !== strepLabScope,
@@ -2002,6 +2017,12 @@ function vitalTypo(id, value){
 function vitalTypoText(typo){
   return typo.fix ? typo.typed + ' looks like a typo (did you mean ' + typo.fix + '?)' : typo.typed + ' is outside the expected range (' + typo.range + ')';
 }
+// A choice option the layout hides while a condition holds (`hideOpts`), like Xofluza while the patient is
+// nursing or pregnant. Its answer is kept, but counts as not given until the option shows again.
+function hiddenOption(f, value, ctx){
+  const w = f?.hideOpts && typeof value === 'string' && Object.prototype.hasOwnProperty.call(f.hideOpts, value) ? f.hideOpts[value] : null;
+  return !!w && (Array.isArray(w) ? w : [w]).every(k => !!ctx[k]);
+}
 function whenOK(w, ctx){
   if(!w) return true;
   return (Array.isArray(w) ? w : [w]).every(k => (k in ctx) ? !!ctx[k] : true);
@@ -2070,6 +2091,10 @@ function buildOutput(vals, layout = L){
     } else if(f.type === 'choice'){
       if(f.underPositive) continue;
       const v = vals[f.id];
+      if(v && hiddenOption(f, v, ctx)){
+        need(name + ': ' + v + ' is not offered while ' + (typeof whenText === 'function' ? whenText(f.hideOpts[v]) : f.hideOpts[v]) + '. Pick another option.', f.id);
+        continue;
+      }
       if(v){
         let line = name + ': ' + v;
         if(f.detail && v === f.detail.on){
@@ -2720,6 +2745,9 @@ function refresh(opts){
     let w = null; try{ w = JSON.parse(el.dataset.when); }catch(e){}
     el.hidden = !whenOK(w, ctx);
   });
+  for(const sec of L.sections) for(const f of sec.fields){
+    if(f.type === 'choice' && f.hideOpts) $$('[data-choice="' + f.id + '"]').forEach(button => { button.hidden = hiddenOption(f, button.dataset.v, ctx); });
+  }
   // The age shows beside the DOB, and notes meant only for children under 2 hide once the DOB shows 2 or older.
   const age = ageFromDob(V.dob);
   $$('[data-age-of]').forEach(el => { const text = age ? '· ' + ageText(age) : ''; if(el.textContent !== text) el.textContent = text; });
@@ -2770,8 +2798,8 @@ function refresh(opts){
     }
   });
   $$('[role="radiogroup"]').forEach(group => {
-    const buttons = Array.from(group.querySelectorAll('[role="radio"]'));
-    const selected = buttons.find(button => button.getAttribute('aria-checked') === 'true') || buttons[0];
+    const buttons = Array.from(group.querySelectorAll('[role="radio"]')), shown = buttons.filter(button => !button.hidden);
+    const selected = shown.find(button => button.getAttribute('aria-checked') === 'true') || shown[0];
     buttons.forEach(button => { button.tabIndex = button === selected ? 0 : -1; });
   });
 
@@ -3017,7 +3045,7 @@ function visitRecord(visit){
       }else if(f.type === 'choice'){
         if(f.underPositive) continue;
         const value = vals[f.id];
-        if(typeof value !== 'string' || !value) continue;
+        if(typeof value !== 'string' || !value || hiddenOption(f, value, ctx)) continue;
         let out = value;
         if(f.detail && value === f.detail.on){
           const detail = oneLine(entered(vals[f.detail.id]).replace(/^to\s+/i, ''));
@@ -3783,7 +3811,7 @@ function bind(){
     if(!radio) return;
     const group = radio.closest('[role="radiogroup"]');
     if(!group) return;
-    const buttons = Array.from(group.querySelectorAll('[role="radio"]'));
+    const buttons = Array.from(group.querySelectorAll('[role="radio"]')).filter(button => !button.hidden);
     const index = buttons.indexOf(radio);
     if(index < 0) return;
     e.preventDefault();

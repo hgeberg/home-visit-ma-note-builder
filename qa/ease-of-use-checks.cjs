@@ -145,6 +145,7 @@ test('Age shows beside the DOB, the under-2 strep notes show only for a child un
 
 test('After Copy the button keeps the copy time and changes when the note changes; the When you post ticks are the Checklist ticks', async page => {
   await seed(page);
+  await field(page, 'f_added').check();
   assert.equal(await field(page, 'postChecks').isVisible(), false, 'The ticks wait for the first copy');
   await field(page, 'copyBtn').click();
   await acknowledgeCopyWarning(page);
@@ -156,13 +157,13 @@ test('After Copy the button keeps the copy time and changes when the note change
   assert.equal(await field(page, 'postChecks').isVisible(), true);
   assert.equal(await field(page, 'tagLine').isVisible(), false, 'The ticks replace the reminder line');
   assert.equal(await field(page, 'p_k_tagprov').isVisible(), false, 'A reminder that does not apply stays hidden');
-  await field(page, 'p_k_posted').check();
-  assert.equal(await field(page, 'f_k_posted').isChecked(), true, 'The tick under Copy ticks the Checklist');
+  await field(page, 'p_k_tagadd').check();
+  assert.equal(await field(page, 'f_k_tagadd').isChecked(), true, 'The tick under Copy ticks the Checklist');
   assert.match(await field(page, 'badge-check').innerText(), /^1\//);
   await field(page, 'tab-check').click();
-  await field(page, 'f_k_posted').uncheck();
+  await field(page, 'f_k_tagadd').uncheck();
   await field(page, 'tab-visit').click();
-  assert.equal(await field(page, 'p_k_posted').isChecked(), false, 'And the Checklist tick shows under Copy');
+  assert.equal(await field(page, 'p_k_tagadd').isChecked(), false, 'And the Checklist tick shows under Copy');
 
   await field(page, 'f_symptoms').fill('SYNTHETIC cough');
   await page.getByRole('button', {name:'Same patient, keep editing', exact:true}).click();
@@ -172,6 +173,35 @@ test('After Copy the button keeps the copy time and changes when the note change
   await acknowledgeCopyWarning(page);
   await page.waitForFunction(() => /^✓ Copied at/.test(document.querySelector('#patients .patient [data-local-id="copyBtn"]').textContent));
   assert.match(await copy.getAttribute('class'), /\bcopied\b/);
+});
+
+test('There is no Posted the message tick, so a copied visit with nobody to tag shows no When you post card', async page => {
+  await seed(page);
+  await field(page, 'copyBtn').click();
+  await acknowledgeCopyWarning(page);
+  await field(page, 'sentBanner').waitFor({state:'visible'});
+  assert.equal(await field(page, 'postChecks').isVisible(), false);
+  assert.equal(await field(page, 'p_k_posted').count(), 0);
+  await field(page, 'tab-check').click();
+  assert.equal(await field(page, 'f_k_posted').count(), 0);
+  assert.equal(await patient(page).getByText('Posted the message', {exact:false}).count(), 0);
+});
+
+test('A form saved on the device before v9.7.3 loses the Posted the message tick and keeps the others', async page => {
+  const layout = defaultLayout();
+  delete layout.postedCheckVersion;
+  layout.sections.find(section => section.id === 'k_post').fields.unshift({id:'k_posted', type:'check', label:'Posted the message with the insurance pic'});
+  await installSavedLayout(page, layout);
+  await seed(page);
+  await field(page, 'f_added').check();
+  await field(page, 'copyBtn').click();
+  await acknowledgeCopyWarning(page);
+  await field(page, 'sentBanner').waitFor({state:'visible'});
+  assert.equal(await field(page, 'p_k_posted').count(), 0, 'Not under Copy');
+  assert.equal(await field(page, 'p_k_tagadd').isVisible(), true, 'The other When you post ticks stay');
+  await field(page, 'tab-check').click();
+  assert.equal(await field(page, 'f_k_posted').count(), 0, 'Not in Checklist');
+  assert.equal(await field(page, 'f_k_tagadd').isVisible(), true);
 });
 
 test('Return moves to the next box on screen, into the notes box at the end, and starts a new line inside a notes box', async page => {

@@ -1,5 +1,13 @@
 # Home Visit MA Note Builder versions
 
+## v9.7.3: No Posted the message tick, and no Xofluza for a nursing or pregnant patient (December 10, 2026)
+
+The Checklist's "Posted the message with the insurance pic" tick is gone, along with its copy under Copy message, so after a copy the When you post card shows only when there is someone to tag or a script picture to post. Forms saved on the device lose the tick once; the other ticks stay.
+
+Flu treatment preference hides Xofluza while Nursing / pregnant is Yes (Nursing, Pregnant or Both, or before Which? is answered), since CDC does not recommend baloxavir during pregnancy or while breastfeeding. Tamiflu, Discuss with clinician and Declined stay. If Xofluza was picked before the patient was marked nursing or pregnant, the answer is kept but left out of the Teams message, Patients Seen and the shift PDF, and Still to do and Copy say "Flu treatment preference: Xofluza is not offered while the patient is nursing or pregnant. Pick another option." Marking No or N/A brings Xofluza back. The arrow keys skip a hidden option. Forms saved on the device get the rule once. A choice field can now hide an option while a condition holds (`hideOpts`).
+
+Validation: `qa/guideline-checks.cjs` adds two Xofluza checks (each Which? answer, an earlier Xofluza answer, Still to do, Copy, the arrow keys, a positive flu row and a saved form). `qa/ease-of-use-checks.cjs` checks that the tick is gone from Checklist and from under Copy, also on a saved form, and its When you post check now uses the Added patient tag. Checks that used the removed tick now use LABEL EVERYTHING.
+
 ## v9.7.2: Antibiotic shortcuts under both boxes (December 9, 2026)
 
 Which antibiotic? and When? still share a row, and the antibiotic shortcuts now run across the full width under both boxes instead of only under Which antibiotic?, so on an iPad held upright the list takes 3 or 4 rows instead of 6 to 9. On a phone, where the boxes stack, the shortcuts sit right under Which antibiotic?, before When?. A saved form gets the new arrangement by itself, as long as When? still follows Which antibiotic? and both show under the same condition.

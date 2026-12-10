@@ -216,7 +216,7 @@ for (const change of ['name', 'choice', 'test result']) {
     await acknowledgeCopyWarning(page);
     await local(first, 'sentBanner').waitFor({state:'visible'});
     await local(first, 'tab-check').click();
-    for (const id of ['k_confirm', 'k_pa', 'k_posted']) await local(first, 'f_' + id).check();
+    for (const id of ['k_confirm', 'k_pa', 'k_label']) await local(first, 'f_' + id).check();
     await local(first, 'tab-visit').click();
     if (change === 'name') await local(first, 'f_name').fill('TEST NEXT PERSON');
     else if (change === 'choice') await first.locator('[data-choice="abx"][data-v="Yes"]').click();
@@ -224,7 +224,7 @@ for (const change of ['name', 'choice', 'test result']) {
     await page.getByRole('button', {name:'No, undo this edit and add a patient', exact:true}).click();
     assert.equal(await patients(page).count(), 2);
     assert.equal(await output(first), before);
-    for (const id of ['k_confirm', 'k_pa', 'k_posted']) assert.equal(await local(first, 'f_' + id).isChecked(), true);
+    for (const id of ['k_confirm', 'k_pa', 'k_label']) assert.equal(await local(first, 'f_' + id).isChecked(), true);
     const saved = await flushDraft(page, ['TEST KEEP CHECKLIST', '']);
     assert.equal(saved.patients[0].vals.abx, 'No');
     assert.equal(saved.patients[0].vals.abx_name, 'SYNTHETIC RETAINED MEDICINE');
@@ -234,7 +234,7 @@ for (const change of ['name', 'choice', 'test result']) {
     await page.reload(); await restore(page);
     const restored = patient(page, 0);
     assert.equal(await output(restored), before);
-    for (const id of ['k_confirm', 'k_pa', 'k_posted']) assert.equal(await local(restored, 'f_' + id).isChecked(), true);
+    for (const id of ['k_confirm', 'k_pa', 'k_label']) assert.equal(await local(restored, 'f_' + id).isChecked(), true);
     assert.equal(await local(patient(page, 1), 'f_name').inputValue(), '');
   });
 }
