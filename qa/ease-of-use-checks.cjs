@@ -25,7 +25,9 @@ vm.runInContext(section('function validDob(', '/* ---------- default layout ----
   section('function vitalTypo(', 'function whenOK(') +
   '\nthis.api = {ageFromDob, ageText, vitalTypo, vitalTypoText};', helpers);
 const {ageFromDob, ageText, vitalTypo, vitalTypoText} = helpers.api;
+let units = 0;
 function unit(name, run){
+  units++;
   try{ run(); console.log('PASS ' + name); }
   catch(error){ failed++; console.error('FAIL ' + name + '\n' + (error.stack || error)); }
 }
@@ -68,6 +70,27 @@ unit('Age is whole years from 2, months under 2, and weeks or days for a newborn
   assert.equal(ageText(ageFromDob('02/29/2024', new Date(2025, 2, 1))), 'age 12 months');
   for(const dob of ['', '13/01/2020', '02/30/2020', '1/2/2020', 'N/A']) assert.equal(ageFromDob(dob, now), null, dob);
   assert.equal(ageText(null), '');
+});
+
+// The same helpers on a fixed day, December 11, 2026, for the two-digit year rule.
+class FixedDate extends Date {
+  constructor(...args){ super(...(args.length ? args : [2026, 11, 11, 12])); }
+  static now(){ return new FixedDate().getTime(); }
+}
+const pinned = {Date:FixedDate};
+vm.createContext(pinned);
+vm.runInContext(section('function validDob(', '/* ---------- default layout ---------- */') + '\nthis.api = {fullYearDob};', pinned);
+
+unit('A two-digit year is the latest such year that is not in the future (v9.7.4)', () => {
+  const {fullYearDob} = pinned.api;
+  assert.equal(fullYearDob('03/14/24'), '03/14/2024');
+  assert.equal(fullYearDob('12/11/26'), '12/11/2026', 'today');
+  assert.equal(fullYearDob('12/12/26'), '12/12/1926', 'tomorrow in 2026 is in the future');
+  assert.equal(fullYearDob('05/02/85'), '05/02/1985');
+  assert.equal(fullYearDob('01/01/00'), '01/01/2000');
+  assert.equal(fullYearDob('02/29/24'), '02/29/2024');
+  assert.equal(fullYearDob(' 03/14/24 '), '03/14/2024');
+  for(const typed of ['02/29/25', '13/01/24', '02/30/24', '03/14/2024', '03/14/2', '03/14', '', 'N/A', 'n/a']) assert.equal(fullYearDob(typed), typed, typed);
 });
 
 /* ---------- browser checks ---------- */
@@ -202,6 +225,56 @@ test('A form saved on the device before v9.7.3 loses the Posted the message tick
   await field(page, 'tab-check').click();
   assert.equal(await field(page, 'f_k_posted').count(), 0, 'Not in Checklist');
   assert.equal(await field(page, 'f_k_tagadd').isVisible(), true);
+});
+
+test('Date boxes take a two-digit year once the box is left: 24 is 2024, and a year still to come is in the 1900s', async page => {
+  const year = new Date().getFullYear(), yy = n => String(n % 100).padStart(2, '0');
+  await field(page, 'f_name').fill('SYNTHETIC YEAR');
+  await field(page, 'f_dob').fill('031424');
+  assert.equal(await field(page, 'f_dob').inputValue(), '03/14/24', 'Nothing changes while typing');
+  await field(page, 'f_dob').press('Enter');
+  assert.equal(await field(page, 'f_dob').inputValue(), '03/14/2024', 'Next fills out the year');
+  assert.match(await patient(page).locator('[data-age-of="dob"]').innerText(), /^· age \d+$/);
+  assert.match(await preview(page), /^DOB: 03\/14\/2024$/m);
+  await field(page, 'f_dob').fill('1/1/' + yy(year + 1));
+  await field(page, 'f_name').click();
+  assert.equal(await field(page, 'f_dob').inputValue(), '01/01/' + (year + 1 - 100), 'A year that has not come yet is in the 1900s');
+  await field(page, 'f_dob').fill('03/14/2024');
+  await field(page, 'f_name').click();
+  assert.equal(await field(page, 'f_dob').inputValue(), '03/14/2024', 'Four digits stay as typed');
+  await field(page, 'f_polholder').fill('5/2/85');
+  await field(page, 'f_name').click();
+  assert.equal(await field(page, 'f_polholder').inputValue(), '05/02/1985', 'Policy holder DOB too');
+  await field(page, 'f_polholder').fill('N/A');
+  await field(page, 'f_name').click();
+  assert.equal(await field(page, 'f_polholder').inputValue(), 'N/A');
+  // Copy tapped while the cursor is still in the DOB box.
+  await field(page, 'f_dob').fill('050212');
+  await field(page, 'f_dob').focus();
+  await field(page, 'copyBtn').evaluate(button => button.click());
+  await dialog(page).waitFor();
+  assert.doesNotMatch(await dialog(page).innerText(), /DOB/, 'Copy does not ask about the DOB');
+  await acknowledgeCopyWarning(page);
+  await field(page, 'sentBanner').waitFor({state:'visible'});
+  assert.equal(await field(page, 'f_dob').inputValue(), '05/02/2012');
+  assert.match(await preview(page), /^DOB: 05\/02\/2012$/m);
+});
+
+test('The Office Edit saved entry DOB takes a two-digit year too', async page => {
+  await field(page, 'f_name').fill('SYNTHETIC OFFICE YEAR');
+  await field(page, 'f_dob').fill('01022000');
+  await field(page, 'f_overnights').fill('RPP');
+  await field(page, 'copyBtn').click();
+  await acknowledgeCopyWarning(page);
+  await field(page, 'sentBanner').waitFor({state:'visible'});
+  await page.locator('#view-office').click();
+  await page.locator('#officeContent .office-patient').filter({hasText:'SYNTHETIC OFFICE YEAR'}).getByRole('button', {name:'Edit saved entry', exact:true}).click();
+  const dob = page.getByRole('dialog').getByLabel('DOB', {exact:true});
+  await dob.fill('3/14/24');
+  assert.equal(await dob.inputValue(), '03/14/24');
+  await page.getByRole('button', {name:'Save changes', exact:true}).click();
+  const office = await page.evaluate(() => JSON.parse(localStorage.getItem('hvnb_current_office') || '[]'));
+  assert.equal(office[0].dob, '03/14/2024');
 });
 
 test('Return moves to the next box on screen, into the notes box at the end, and starts a new line inside a notes box', async page => {
@@ -342,6 +415,6 @@ test('Saved forms from before v9.6.0 get the shorter hints, and hints edited on 
   } finally {
     await browser.close();
   }
-  console.log((cases.length + 2 - failed) + '/' + (cases.length + 2) + ' ease-of-use checks passed.');
+  console.log((cases.length + units - failed) + '/' + (cases.length + units) + ' ease-of-use checks passed.');
   if(failed) process.exitCode = 1;
 })().catch(error => { console.error(error); process.exitCode = 1; });

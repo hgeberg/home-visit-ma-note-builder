@@ -1,5 +1,11 @@
 # Home Visit MA Note Builder versions
 
+## v9.7.4: Two-digit years in date boxes (December 11, 2026)
+
+DOB, Policy holder DOB and the DOB in the Office's Edit saved entry take a two-digit year: 03/14/24 becomes 03/14/2024 once the box is left (Next, another box, or Save changes), or when Copy is tapped while the cursor is still in the box. A two-digit year means the latest such year that is not in the future, so 85 is 1985 and, in December 2026, 12/25/26 is 12/25/1926. Nothing changes while typing, so a four-digit year can still be typed in full, and a date that is not real in either century, like 02/29/25, stays as typed for the usual check.
+
+Validation: `qa/ease-of-use-checks.cjs` adds a unit check of the rule on a fixed day and two browser checks (both form boxes, the Next key, Copy with the cursor still in the box, and the Office edit sheet). The Copy check fails without the change to Copy.
+
 ## v9.7.3: No Posted the message tick, and no Xofluza for a nursing or pregnant patient (December 10, 2026)
 
 The Checklist's "Posted the message with the insurance pic" tick is gone, along with its copy under Copy message, so after a copy the When you post card shows only when there is someone to tag or a script picture to post. Forms saved on the device lose the tick once; the other ticks stay.
