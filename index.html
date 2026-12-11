@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.7.4">
+<meta name="note-builder-version" content="v9.7.5">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -462,7 +462,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.7.4</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.7.5</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -2086,6 +2086,8 @@ function buildOutput(vals, layout = L){
     if(f.type === 'text' || f.type === 'textarea' || f.type === 'dob'){
       let v = String(vals[f.id] || '').trim();
       if(v){
+        // A two-digit year counts while it is still being typed, so Still to do and the message match the age shown.
+        if(f.type === 'dob') v = fullYearDob(v);
         if(f.type === 'dob' && !validDob(v, f.id !== 'dob')){
           hasInvalidEntry = true;
           need(name + ': enter a valid date (MM/DD/YYYY) that is today or earlier', f.id);
@@ -2780,7 +2782,8 @@ function refresh(opts){
     if(f.type === 'choice' && f.hideOpts) $$('[data-choice="' + f.id + '"]').forEach(button => { button.hidden = hiddenOption(f, button.dataset.v, ctx); });
   }
   // The age shows beside the DOB, and notes meant only for children under 2 hide once the DOB shows 2 or older.
-  const age = ageFromDob(V.dob);
+  // A two-digit year counts as soon as it is typed, so 89 shows the age just like 1989 does.
+  const age = ageFromDob(fullYearDob(V.dob));
   $$('[data-age-of]').forEach(el => { const text = age ? '· ' + ageText(age) : ''; if(el.textContent !== text) el.textContent = text; });
   $$('[data-under-two]').forEach(el => {
     let w = null; try{ w = el.dataset.when ? JSON.parse(el.dataset.when) : null; }catch(e){}

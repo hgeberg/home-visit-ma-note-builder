@@ -1,5 +1,11 @@
 # Home Visit MA Note Builder versions
 
+## v9.7.5: The age shows as soon as a two-digit year is typed (December 11, 2026)
+
+Typing 03/14/89 in DOB now shows the age right away, before the box is left, just as typing 03/14/1989 does. The under-2 strep notes, Still to do and the Teams message take the two-digit year at the same moment, using the v9.7.4 rule (the latest such year that is not in the future), and so does Policy holder DOB in the message. The box itself still changes to 03/14/1989 only once it is left or Copy is tapped. While a four-digit year is being typed, the age for the first two digits (2019 for 19) shows until the last two digits are in.
+
+Validation: `qa/ease-of-use-checks.cjs` adds a browser check that types a two-digit year and, with the cursor still in the box, finds the age, the hidden under-2 strep note, the full year in the message and no DOB line in Still to do. It fails on v9.7.4.
+
 ## v9.7.4: Two-digit years in date boxes (December 11, 2026)
 
 DOB, Policy holder DOB and the DOB in the Office's Edit saved entry take a two-digit year: 03/14/24 becomes 03/14/2024 once the box is left (Next, another box, or Save changes), or when Copy is tapped while the cursor is still in the box. A two-digit year means the latest such year that is not in the future, so 85 is 1985 and, in December 2026, 12/25/26 is 12/25/1926. Nothing changes while typing, so a four-digit year can still be typed in full, and a date that is not real in either century, like 02/29/25, stays as typed for the usual check.
