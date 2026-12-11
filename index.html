@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.7.3">
+<meta name="note-builder-version" content="v9.7.4">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -462,7 +462,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.7.3</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.7.4</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -1163,6 +1163,18 @@ function ageText(age){
   if(age.months >= 1) return 'age ' + age.months + (age.months === 1 ? ' month' : ' months');
   if(age.days >= 7) return 'age ' + Math.floor(age.days / 7) + (age.days < 14 ? ' week' : ' weeks');
   return 'age ' + age.days + (age.days === 1 ? ' day' : ' days');
+}
+// A two-digit year is read as the latest such year that is not in the future, so 03/14/24 is 03/14/2024
+// and 05/02/85 is 05/02/1985. A date that is not real in either century is left as typed.
+function fullYearDob(v){
+  const match = String(v ?? '').trim().match(/^(\d{2})\/(\d{2})\/(\d{2})$/);
+  if(!match) return v;
+  const century = Math.floor(new Date().getFullYear() / 100) * 100;
+  for(const start of [century, century - 100]){
+    const full = match[1] + '/' + match[2] + '/' + (start + Number(match[3]));
+    if(validDob(full)) return full;
+  }
+  return v;
 }
 
 /* ---------- default layout ---------- */
@@ -2467,7 +2479,10 @@ function textField(f){
     inp.setAttribute('enterkeyhint', 'next');
     inp.addEventListener('keydown', nextOnEnter);
   }
-  if(f.type === 'dob') inp.setAttribute('inputmode', 'numeric');
+  if(f.type === 'dob'){
+    inp.setAttribute('inputmode', 'numeric');
+    inp.addEventListener('blur', commitTypedDates);
+  }
   else if(f.im) inp.setAttribute('inputmode', f.im);
   if(f.id === 'height_ft') inp.maxLength = 1;
   inp.value = V[f.id] || '';
@@ -2501,6 +2516,22 @@ function textField(f){
 
 // The iPad keyboard's return key reads Next and moves to the next box of the form, like Tab. On the
 // last box it closes the keyboard. Text areas keep return for new lines.
+// A date typed with a two-digit year gets its full year once the box is left, or when Copy is tapped while
+// the cursor is still in it. Not while typing, because 19 may still become 1985.
+function commitTypedDates(){
+  let changed = false;
+  for(const sec of L.sections) for(const f of sec.fields){
+    if(f.type !== 'dob' || typeof V[f.id] !== 'string') continue;
+    const full = fullYearDob(V[f.id]);
+    if(full === V[f.id]) continue;
+    V[f.id] = full;
+    const inp = $('#f_' + f.id);
+    if(inp) inp.value = full;
+    changed = true;
+  }
+  if(changed) refresh({user:true});
+}
+
 function nextOnEnter(event){
   if(event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
   const current = event.currentTarget;
@@ -3283,6 +3314,7 @@ function resumePatient(){
 
 function onCopy(byHand = false){
   if(!page.canUpdateVisit()){ flash('This tab can’t save a copy. Open the current saved shift first.', 'warn'); return; }
+  commitTypedDates();
   const res = buildOutput(V);
   if(!res.text && !res.issues.length){ flash('Nothing to copy yet', 'bad'); return; }
   const copy = text => doCopy(text, byHand);
@@ -3605,6 +3637,7 @@ function nameDobInputs(name, dob){
   nameIn.value = name || '';
   dobIn.value = dob || '';
   dobIn.addEventListener('input', () => { const m = maskDob(dobIn.value); if(m !== dobIn.value) dobIn.value = m; });
+  dobIn.addEventListener('blur', () => { dobIn.value = fullYearDob(dobIn.value); });
   return { nameIn, dobIn, nodes: [h('label', {class:'flabel', for:'sheet_name', text:'Name'}), nameIn, h('label', {class:'flabel', for:'sheet_dob', text:'DOB'}), dobIn] };
 }
 
@@ -3627,6 +3660,7 @@ function editOfficeVisit(o, pending){
       : !page.patientForOffice(o.id) ? h('p', {class:'small', text:'Open visit page restores the latest saved visit, or the last copied message if no newer visit is available. Changes made only to this Office entry stay here.'}) : null, err],
     buttons:[ {label:'Save changes', kind:'primary', validate:() => {
                   if(!f.nameIn.value.trim()){ err.textContent = 'Type a name.'; return false; }
+                  f.dobIn.value = fullYearDob(f.dobIn.value);
                   const dob = f.dobIn.value.trim();
                   if(dob && dob !== String(original.dob).trim() && !validDob(dob)){
                     err.textContent = 'DOB: enter a valid date (MM/DD/YYYY) that is today or earlier.';

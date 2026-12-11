@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.7.3.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.7.4.
 
 A Still to do card under Copy message lists, as you type, what Copy would ask about: a missing DOB or vital, an unmarked result or awareness, a missing detail, a rapid test without a matching lab, or an unticked insurance card picture. Tap a line to jump to its box. Patients Seen shows one short row per visit with the DOB, age, house and time, and tags for the copy state, positive and running tests, labs and Office follow-up, with counts of what is still open on top. A second patient in a house is offered the housemate's last name, pharmacy, policy holder DOB and, after a positive rapid test in the house, Exposure: Yes. Nothing fills in until it is tapped. When the app reloads on the same day, such as after the iPad switches to the camera or Teams, the shift comes back without the Restore question and returns to the last box typed in; a shift from an earlier day, another open window of the app, or two different saved copies still ask first.
 
