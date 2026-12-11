@@ -103,7 +103,7 @@ const shell=version=>'<meta name="note-builder-app" content="shell"><meta name="
  });
  await check('Undoing a copied-patient edit preserves all answers from immediately before that edit',()=>{
   const copied={name:'SYNTHETIC ORIGINAL',inspic:true,tests:{flu:{on:true,r:'Positive',s:'B'}}};
-  const before={...cloned(copied),k_confirm:true,k_pa:true,k_posted:true,hidden_answer:'RETAINED'};
+  const before={...cloned(copied),k_confirm:true,k_pa:true,k_label:true,hidden_answer:'RETAINED'};
   const env={V:{...cloned(before),name:'SYNTHETIC NEXT'},M:{sentAt:1000,sentVals:copied},clone:cloned,fmtTime:()=>'',root:{},renderAll(){},saveDraft(){},page:{addPatient(){env.added=true;}},sheet:opts=>{env.guard=opts;}};
   vm.createContext(env);vm.runInContext(section('function sentGuard(','\n/* ---------- restore + layout updates ---------- */')+'\nsentGuard('+JSON.stringify(before)+');',env);
   env.guard.buttons[1].on();assert.deepEqual(JSON.parse(JSON.stringify(env.V)),before);assert.equal(env.added,true);assert.equal(env.M.sentVals.k_pa,undefined);

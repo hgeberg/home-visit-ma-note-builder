@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {restoreShift} = require('./form-fixtures.cjs');
+const {restoreShift, defaultLayout, installSavedLayout} = require('./form-fixtures.cjs');
 const root = path.resolve(__dirname, '..');
 const tests = [], test = (name, run) => tests.push({name, run});
 const patient = (page, n = 0) => page.locator('#patients .patient').nth(n);
@@ -256,6 +256,63 @@ test('Flu preferences require Tamiflu formulation only when relevant and preserv
   assert.equal(await choice(page,'flu_pref','Tamiflu').getAttribute('aria-checked'),'true');
   assert.equal(await choice(page,'tamiflu_form','Liquid').getAttribute('aria-checked'),'true');
   const copied = await copy(page);assert.match(copied, /Tamiflu/);assert.match(copied, /Liquid/);assert.doesNotMatch(copied, /Capsules/);
+});
+
+test('Xofluza hides while the patient is nursing or pregnant, and an earlier Xofluza answer is not sent', async page => {
+  await seed(page);
+  await selectTest(page, 'flu', 'running');
+  const xofluza = choice(page, 'flu_pref', 'Xofluza');
+  const shown = () => patient(page).locator('[data-choice="flu_pref"]:visible').allInnerTexts();
+  assert.deepEqual(await shown(), ['Tamiflu', 'Xofluza', 'Discuss with clinician', 'Declined']);
+  await choice(page, 'preg', 'Yes').click();
+  assert.deepEqual(await shown(), ['Tamiflu', 'Discuss with clinician', 'Declined'], 'Yes hides Xofluza even before Which? is answered');
+  for(const which of ['Nursing', 'Pregnant', 'Both']){
+    await choice(page, 'pregtype', which).click();
+    assert.equal(await xofluza.isVisible(), false, which);
+  }
+  await choice(page, 'preg', 'No').click();
+  assert.equal(await xofluza.isVisible(), true, 'No brings Xofluza back');
+  await choice(page, 'preg', 'N/A').click();
+  assert.equal(await xofluza.isVisible(), true, 'N/A keeps Xofluza');
+
+  // Xofluza picked first, then the patient is marked nursing.
+  await choice(page, 'preg', 'No').click();
+  await xofluza.click();
+  assert.match(await output(page), /Flu treatment preference: Xofluza/);
+  await choice(page, 'preg', 'Yes').click();
+  await choice(page, 'pregtype', 'Nursing').click();
+  assert.equal(await xofluza.isVisible(), false);
+  assert.doesNotMatch(await output(page), /Xofluza|Flu treatment preference/);
+  const todo = patient(page).locator('.todo-item', {hasText:'Xofluza'});
+  assert.equal(await todo.innerText(), 'Flu treatment preference: Xofluza is not offered while the patient is nursing or pregnant. Pick another option.');
+  assert.match(await inspectCopy(page), /Xofluza is not offered while the patient is nursing or pregnant/);
+  await goBack(page);
+  await todo.click();
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset?.v), 'Tamiflu', 'Still to do goes to the choices that are left');
+  await page.keyboard.press('ArrowRight');
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset?.v), 'Discuss with clinician', 'The arrow keys skip the hidden Xofluza');
+  assert.match(await output(page), /Flu treatment preference: Discuss with clinician/);
+  assert.equal(await todo.count(), 0);
+
+  // Positive flu moves the choices into the test row; Xofluza stays hidden there too.
+  await selectTest(page, 'flu', 'Positive');
+  assert.equal(await testRow(page, 'flu').locator('[data-choice="flu_pref"][data-v="Xofluza"]').count(), 1);
+  assert.equal(await xofluza.isVisible(), false);
+  await choice(page, 'preg', 'No').click();
+  assert.equal(await xofluza.isVisible(), true);
+  assert.equal(await choice(page, 'flu_pref', 'Discuss with clinician').getAttribute('aria-checked'), 'true');
+});
+
+test('A form saved on the device before v9.7.3 also hides Xofluza while the patient is nursing or pregnant', async page => {
+  const layout = defaultLayout();
+  delete layout.xofluzaPregnancyVersion;
+  delete layout.sections.flatMap(section => section.fields).find(f => f.id === 'flu_pref').hideOpts;
+  await installSavedLayout(page, layout);
+  await seed(page);
+  await selectTest(page, 'flu', 'running');
+  assert.equal(await choice(page, 'flu_pref', 'Xofluza').isVisible(), true);
+  await choice(page, 'preg', 'Yes').click();
+  assert.equal(await choice(page, 'flu_pref', 'Xofluza').isVisible(), false);
 });
 
 test('Positive flu shows the same medication preference choices directly in the test row before flu type is selected', async page => {

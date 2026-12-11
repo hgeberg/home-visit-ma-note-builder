@@ -278,13 +278,13 @@ check('Office reopening preserves newer archived answers and checklist checks', 
   const copied = original.snapshot();
   const office = [{id:'v-synthetic', name:'SYNTHETIC PATIENT', t:1100, shift:'initial', overnights:'Blood', steps:[], visit:copied}];
   original.applyOffice(clone(office), true, clone(office), false);
-  original.setValues({...original.snapshot().vals, notes:'NEWER UNCOPIED NOTE', k_pa:true, k_posted:true});
+  original.setValues({...original.snapshot().vals, notes:'NEWER UNCOPIED NOTE', k_pa:true, k_label:true});
   original.clear(false);
   assert.equal(a.page.openOfficeVisit('v-synthetic'), true);
   const reopened = a.patients.find(patient => patient.visitId() === 'visit-synthetic');
   assert.equal(reopened.snapshot().vals.notes, 'NEWER UNCOPIED NOTE');
   assert.equal(reopened.snapshot().vals.k_pa, true);
-  assert.equal(reopened.snapshot().vals.k_posted, true);
+  assert.equal(reopened.snapshot().vals.k_label, true);
   assert.equal(reopened.progress().messageStatus, 'changed');
   assert.equal(a.page.seenVisits().find(entry => entry.visit.meta.visitId === 'visit-synthetic').visit.vals.notes, 'NEWER UNCOPIED NOTE');
   // Reopening again must also recognize the visit when its Office link is absent.
@@ -300,7 +300,7 @@ check('Office reopening preserves newer archived answers and checklist checks', 
   const recovered = reloaded.patients.find(patient => patient.visitId() === 'visit-synthetic');
   assert.equal(recovered.snapshot().vals.notes, 'EDITED AFTER REOPENING');
   assert.equal(recovered.snapshot().vals.k_pa, true);
-  assert.equal(recovered.snapshot().vals.k_posted, true);
+  assert.equal(recovered.snapshot().vals.k_label, true);
 });
 
 for(const reuseBlankForm of [false, true]) check('Undo after reopening a cleared visit preserves newer edits' + (reuseBlankForm ? ' and another patient in the old form' : ' without duplicating the visit'), () => {
