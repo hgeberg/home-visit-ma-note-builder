@@ -260,6 +260,32 @@ test('Date boxes take a two-digit year once the box is left: 24 is 2024, and a y
   assert.match(await preview(page), /^DOB: 05\/02\/2012$/m);
 });
 
+test('A two-digit year shows the age, and counts for Still to do and the message, while the cursor is still in the box (v9.7.5)', async page => {
+  const ageLabel = patient(page).locator('[data-age-of="dob"]');
+  const strepHint = patient(page).locator('.testrow[data-item="strep"] [data-under-two]');
+  const todo = () => patient(page).locator('.todo-item').allInnerTexts();
+  const full = dobFor(10, 0), short = full.slice(0, 6) + full.slice(8);
+  await field(page, 'f_name').fill('SYNTHETIC SHORT YEAR');
+  await field(page, 'f_dob').focus();
+  await page.keyboard.type(short.replace(/\//g, ''));
+  assert.equal(await focusedLocalId(page), 'f_dob', 'The cursor is still in the DOB box');
+  assert.equal(await field(page, 'f_dob').inputValue(), short, 'The box keeps what was typed');
+  assert.equal(await ageLabel.innerText(), '· age 10', 'The age shows before the box is left, as it does for four digits');
+  assert.equal(await strepHint.isVisible(), false, 'The under-2 strep note hides too');
+  assert.match(await preview(page), new RegExp('^DOB: ' + full.replace(/\//g, '\\/') + '$', 'm'), 'The message already has the full year');
+  assert.deepEqual((await todo()).filter(text => text.startsWith('DOB')), [], 'Still to do does not ask about the DOB');
+  await field(page, 'f_dob').press('Enter');
+  assert.equal(await field(page, 'f_dob').inputValue(), full, 'Leaving the box fills out the year');
+  assert.equal(await ageLabel.innerText(), '· age 10');
+  // The policy holder DOB counts the same way, and a date that is not real in either century still has no age.
+  await field(page, 'f_polholder').fill('5/2/85');
+  assert.match(await preview(page), /^Policy holder DOB: 05\/02\/1985$/m);
+  await field(page, 'f_dob').fill('022925');
+  assert.equal(await ageLabel.innerText(), '', '02/29 of 1925 and 2025 did not happen');
+  assert.equal(await strepHint.isVisible(), true);
+  assert.deepEqual((await todo()).filter(text => text.startsWith('DOB')), ['DOB: enter a valid date (MM/DD/YYYY) that is today or earlier']);
+});
+
 test('The Office Edit saved entry DOB takes a two-digit year too', async page => {
   await field(page, 'f_name').fill('SYNTHETIC OFFICE YEAR');
   await field(page, 'f_dob').fill('01022000');
