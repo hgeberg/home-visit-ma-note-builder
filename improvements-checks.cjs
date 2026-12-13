@@ -24,7 +24,13 @@ test('Persistent copy and Office states remain visible and Retry works from Pati
 test('Message differences show changed fields, exclude checklist edits, and clear on recopy', async p=>{
   await seed(p);await f(p,'f_symptoms').fill('Original symptoms');await copy(p);
   await f(p,'f_symptoms').fill('Changed symptoms <literal>');await p.getByRole('button',{name:'Same patient, keep editing',exact:true}).click();
-  assert.equal(await f(p,'changeDetails').evaluate(el=>el.open && !!el.closest('.message-rail')),true);
+  await f(p,'f_symptoms').focus();
+  assert.deepEqual(await f(p,'changeDetails').evaluate(el=>[el.open,!!el.closest('.message-rail'),el.querySelector('summary').textContent]),[false,true,'1 change since copying. Tap to see'],'While typing the list folds to one line');
+  await f(p,'f_temp').focus();assert.equal(await f(p,'changeDetails').evaluate(el=>el.open),false,'Moving to the next box keeps it folded');
+  await p.evaluate(()=>document.activeElement.blur());
+  await p.waitForFunction(()=>document.querySelector('[data-local-id="changeDetails"]').open);
+  await f(p,'f_symptoms').focus();await f(p,'changeDetails').locator('summary').click();
+  await p.waitForTimeout(50);assert.equal(await f(p,'changeDetails').evaluate(el=>el.open),true,'Tapping the folded line opens it and it stays open');
   assert.match(await f(p,'changeDetails').locator('del').innerText(),/Original symptoms/);
   assert.match(await f(p,'changeDetails').locator('ins').innerText(),/Changed symptoms <literal>/);
   assert.equal(await f(p,'changeDetails').locator('literal').count(),0);

@@ -194,6 +194,28 @@ test('A failed completion save remains visible for retry and retains the complet
   assert.deepEqual(withoutCompletion(after), withoutCompletion(before));
 });
 
+test('Checking a patient keeps the view on the Incomplete list with the next patient in its place', async page => {
+  const names = ['SYNTHETIC KEEP ONE', 'SYNTHETIC KEEP TWO', 'SYNTHETIC KEEP THREE', 'SYNTHETIC KEEP FOUR', 'SYNTHETIC KEEP FIVE'];
+  for(const [i, name] of names.entries()) {
+    if(i) await page.locator('#appendPatient').click();
+    await seed(page, name, i);
+  }
+  await page.setViewportSize({width:810, height:1080});
+  await showOffice(page);
+  await card(page, names[1]).evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - 160));
+  const top = await card(page, names[1]).evaluate(el => el.getBoundingClientRect().top);
+  await checkbox(page, names[1]).check();
+  assert.match(await group(page, 'completed').innerText(), /SYNTHETIC KEEP TWO/);
+  const next = await card(page, names[2]).evaluate(el => el.getBoundingClientRect().top);
+  assert.ok(Math.abs(next - top) <= 2, 'The next patient takes the checked card\'s place: ' + next + ' vs ' + top);
+  assert.equal(await checkbox(page, names[2]).evaluate(el => document.activeElement === el), true, 'Focus moves to the next patient');
+  await checkbox(page, names[4]).scrollIntoViewIfNeeded();
+  const last = await card(page, names[4]).evaluate(el => el.getBoundingClientRect().top);
+  await checkbox(page, names[4]).check();
+  const previous = await card(page, names[3]).evaluate(el => el.getBoundingClientRect().top);
+  assert.ok(Math.abs(previous - last) <= 2, 'After the last one, the one before it takes its place: ' + previous + ' vs ' + last);
+});
+
 test('Phone lists fit the screen, keyboard toggles retain visible focus, and list shortcuts reach their headings', async page => {
   const name = 'SYNTHETIC PHONE PATIENT WITH A LONG SAVED NAME';
   await seed(page, name);
@@ -210,13 +232,14 @@ test('Phone lists fit the screen, keyboard toggles retain visible focus, and lis
     await checkbox(page, name).focus();
     await page.keyboard.press('Space');
     assert.equal(await checkbox(page, name).isChecked(), true);
-    assert.equal(await checkbox(page, name).evaluate(el => document.activeElement === el), true, 'Focus follows the checkbox into Completed at ' + width);
-    const visibleFocus = await checkbox(page, name).evaluate(el => {
+    const heading = group(page, 'incomplete').getByRole('heading', {name:'Incomplete (0)', exact:true});
+    assert.equal(await heading.evaluate(el => document.activeElement === el), true, 'With no one left, focus stays on the Incomplete list at ' + width);
+    const visibleFocus = await heading.evaluate(el => {
       const box = el.getBoundingClientRect();
       const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
       return box.left >= 0 && box.right <= innerWidth && box.top >= 0 && box.bottom <= innerHeight && target === el;
     });
-    assert.equal(visibleFocus, true, 'The moved checkbox remains visible and unobstructed at ' + width);
+    assert.equal(visibleFocus, true, 'The Incomplete list stays visible and unobstructed at ' + width);
     const navigation = page.getByRole('navigation', {name:'Office patient lists', exact:true});
     for(const [status, title] of [['incomplete', 'Incomplete (0)'], ['completed', 'Completed (1)']]) {
       await navigation.getByRole('button', {name:title, exact:true}).click();
@@ -232,7 +255,8 @@ test('Phone lists fit the screen, keyboard toggles retain visible focus, and lis
     await checkbox(page, name).focus();
     await page.keyboard.press('Space');
     assert.equal(await checkbox(page, name).isChecked(), false);
-    assert.equal(await checkbox(page, name).evaluate(el => document.activeElement === el), true, 'Focus follows the checkbox back into Incomplete at ' + width);
+    const completedHeading = group(page, 'completed').getByRole('heading', {name:'Completed (0)', exact:true});
+    assert.equal(await completedHeading.evaluate(el => document.activeElement === el), true, 'Unchecking keeps focus on the Completed list at ' + width);
   }
 });
 
