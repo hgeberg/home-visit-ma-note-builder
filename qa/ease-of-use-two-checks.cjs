@@ -230,6 +230,102 @@ test('A same-day reload restores the shift by itself and returns to the last box
   await other.close();
 });
 
+test('Copy review opens the exact field, preserves new vital entries, and waits for confirmation on return', async page => {
+  await field(page,'f_name').fill('QA REVIEW');
+  await field(page,'f_inspic').check();
+  await field(page,'f_weight').fill('150');
+  await field(page,'f_height_in').fill('62');
+  await field(page,'f_o2').fill('980');
+  await field(page,'copyBtn').click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.locator('[data-reason="measurement"]').click();
+  await dialog.locator('[data-vital-value="temp"]').fill('98.6');
+  await dialog.locator('[data-review-target="dob"]').click();
+  assert.equal((await focused(page)).id,'f_dob');
+  assert.equal(await field(page,'f_temp').inputValue(),'98.6');
+  await field(page,'f_dob').fill('01012000');
+  await field(page,'returnReview').click();
+  await dialog.locator('[data-review-target="o2"]').click();
+  assert.equal((await focused(page)).id,'f_o2');
+  await field(page,'f_o2').fill('98');
+  await field(page,'returnReview').click();
+  assert.match(await dialog.innerText(),/Ready to copy/);
+  assert.equal(await field(page,'sentBanner').isVisible(),false);
+  await dialog.getByRole('button',{name:'Copy message',exact:true}).click();
+  await field(page,'sentBanner').waitFor({state:'visible'});
+  assert.match(await preview(page),/DOB: 01\/01\/2000/);
+});
+
+test('Zero total height is excluded until corrected or explained', async page => {
+  await field(page,'f_name').fill('QA HEIGHT');
+  await field(page,'f_height_ft').fill('0');
+  await field(page,'f_height_in').fill('0');
+  assert.equal(await field(page,'heightZero').isVisible(),true);
+  assert.doesNotMatch(await preview(page),/Height:/);
+  await field(page,'heightZero').getByText('Pt refused').click();
+  assert.equal(await field(page,'f_height_in').inputValue(),'');
+  assert.match(await preview(page),/Height not obtained: Pt refused/);
+  await field(page,'f_height_in').fill('60');
+  await field(page,'f_temp').focus();
+  assert.match(await preview(page),/Height: 5 ft 0 in/);
+  assert.doesNotMatch(await preview(page),/refused/);
+});
+
+test('Section jumps return to the prior field and the active patient matches the pinned identity', async page => {
+  await field(page,'f_name').fill('QA FIRST');
+  await addPatient(page);
+  const f = id => field(page,id,1);
+  await f('f_name').fill('QA SECOND');
+  await f('f_dob').fill('02032000');
+  await f('f_duration').fill('3 days');
+  await f('sectionsBtn').click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByRole('button',{name:'Tests',exact:true}).click();
+  assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Tests');
+  assert.equal(await page.locator('#housePatientNav [aria-current="true"]').innerText(),'QA SECOND');
+  assert.equal(await f('pinName').innerText(),'QA SECOND');
+  assert.equal(await f('pinDob').innerText(),'DOB 02/03/2000');
+  assert.match(await f('copyBtn').evaluate(el=>getComputedStyle(el,'::after').content),/QA SECOND/);
+  await f('sectionsBtn').click();
+  await dialog.getByRole('button',{name:'Back to Duration'}).click();
+  assert.equal((await focused(page)).id,'f_duration');
+  await page.locator('#housePatientNav button').first().click();
+  assert.equal(await page.locator('#housePatientNav [aria-current="true"]').innerText(),'QA FIRST');
+});
+
+test('Running tests have independent editable start times and survive reload without adding text to Teams', async page => {
+  await field(page,'f_name').fill('QA CLOCK');
+  await rapid(page,'flu','running');
+  await rapid(page,'strep','running');
+  const row = id => patient(page).locator('.testrow[data-item="'+id+'"]');
+  const clock = id => row(id).locator('.test-clock');
+  const start = id => clock(id).getAttribute('data-start');
+  const strep = await start('strep'), note = await preview(page);
+  await clock('flu').getByText('Edit start time').click();
+  const dialog = page.locator('dialog[open]');
+  const time = dialog.locator('input');
+  const local = mins => page.evaluate(n=>{
+    const d = new Date(Date.now()+n*60000);
+    return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);
+  },mins);
+  await time.fill(await local(10));
+  await dialog.getByText('Save start time').click();
+  assert.match(await dialog.innerText(),/future/);
+  await time.fill(await local(-8));
+  await dialog.getByText('Save start time').click();
+  const flu = await start('flu');
+  assert.match(await clock('flu').innerText(),/[89] min/);
+  assert.equal(await start('strep'),strep);
+  assert.equal(await preview(page),note);
+  await page.reload();
+  await restoreShift(page);
+  assert.equal(await start('flu'),flu);
+  assert.equal(await start('strep'),strep);
+  await row('flu').getByRole('radio',{name:'Positive',exact:true}).click();
+  assert.equal(await clock('flu').isVisible(),false);
+  assert.equal(await clock('strep').isVisible(),true);
+});
+
 (async () => {
   const browser = await chromium.launch(launchOptions);
   try {

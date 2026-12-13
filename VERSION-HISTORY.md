@@ -1,5 +1,14 @@
 # Home Visit MA Note Builder versions
 
+## v9.8.0 (December 12, 2026)
+
+- Tap a copy warning to fix that field and return to review.
+- Zero total height stays out of the message. Correct it or select a reason.
+- The current patient is highlighted, with name and DOB above the form and name on Copy.
+- Sections opens shortcuts and a way back to the previous field.
+- Running rapid tests keep individual start times. You can edit the start time or supply one for an older visit.
+- The copy controls show which lines changed since the last copy.
+
 ## v9.7.5: The age shows as soon as a two-digit year is typed (December 11, 2026)
 
 Typing 03/14/89 in DOB now shows the age right away, before the box is left, just as typing 03/14/1989 does. The under-2 strep notes, Still to do and the Teams message take the two-digit year at the same moment, using the v9.7.4 rule (the latest such year that is not in the future), and so does Policy holder DOB in the message. The box itself still changes to 03/14/1989 only once it is left or Copy is tapped. While a four-digit year is being typed, the age for the first two digits (2019 for 19) shows until the last two digits are in.

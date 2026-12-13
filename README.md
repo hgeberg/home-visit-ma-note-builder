@@ -1,6 +1,10 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.7.5.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.8.0.
+
+The highlighted patient in the house list follows the form in view. Check the name and DOB above Form and Checklist and the name on the Copy button. Tap Sections to jump to a part of the form. Open Sections again to return to the field you left.
+
+Tap a warning in the copy review to edit the matching field. When the Missing vitals dialog also shows warnings, tapping one applies valid entries from the dialog to the form. Return to copy review checks your edits before you copy. After you change a copied message, the previous and current lines appear below the copy controls. Copy again still copies the entire updated message.
 
 A Still to do card under Copy message lists, as you type, what Copy would ask about: a missing DOB or vital, an unmarked result or awareness, a missing detail, a rapid test without a matching lab, or an unticked insurance card picture. Tap a line to jump to its box. Patients Seen shows one short row per visit with the DOB, age, house and time, and tags for the copy state, positive and running tests, labs and Office follow-up, with counts of what is still open on top. A second patient in a house is offered the housemate's last name, pharmacy, policy holder DOB and, after a positive rapid test in the house, Exposure: Yes. Nothing fills in until it is tapped. When the app reloads on the same day, such as after the iPad switches to the camera or Teams, the shift comes back without the Restore question and returns to the last box typed in; a shift from an earlier day, another open window of the app, or two different saved copies still ask first.
 
@@ -36,13 +40,15 @@ Urine collection distinguishes suspected UTI from urine accompanying bloodwork. 
 
 Rapid strep, flu, and COVID each offer a `running` result alongside Positive and Negative. Select it when copying the visit before the test finishes; the message includes, for example, `Rapid flu: running`. It saves with the visit and can be replaced by the final result later. Running tests do not require a flu type or positive-result awareness.
 
+Selecting `running` starts a separate elapsed timer for that patient and test. Edit start time accepts the local date and time. A timer resumes after reopening the visit and stops when you replace or clear the running result. Older running tests show Start time unknown until you enter one. The clock does not change the Teams message or determine when to interpret a result.
+
 Office shows Incomplete and Completed patients in two visible sections on the same page, with counts and shortcuts to jump between them. Check Completed on a patient to move their card to Completed, or uncheck it to return them to Incomplete. This changes only the completion status; saved test details, visit answers, and checklists stay intact. Completion saves on this browser/device and stays as chosen when editing or copying the patient again. Existing entries start incomplete. The shared Office reference checklist remains available below both lists.
 
 The main Visit, Patients Seen, and Office navigation stays visible while scrolling. Each patient has Form and Checklist tabs; Office is available from the main navigation. Patient tabs and the desktop message preview stay below the navigation bar, including when a saved-draft warning is shown.
 
 Patients Seen is a separate workspace section for every entered visit in the current shift, including visits with no tests and messages that have not been copied. Search by name or DOB and open the complete visit. Clearing one patient or choosing Start fresh keeps their answers in Patients Seen; Clear shift removes them. Entries persist on this browser/device and are not automatically removed at midnight. Previously discarded visits without an existing saved form or Office snapshot cannot be reconstructed.
 
-Vitals includes Height with separate Feet and Inches inputs. Entering one digit in Feet moves focus to Inches for that same patient. Leaving Feet blank accepts total inches, preserving fractional inches and converting to feet and inches after leaving Inches and in the message. A complete height appears as `Height: 5 ft 10 in` alongside the other vitals. Empty height stays out of the message; incomplete or invalid heights are reviewed before copying. Existing saved forms gain the fields while keeping their answers.
+Vitals includes Height with separate Feet and Inches inputs. Entering one digit in Feet moves focus to Inches for that same patient. Leaving Feet blank accepts total inches, preserving fractional inches and converting to feet and inches after leaving Inches and in the message. A total of zero prompts for a correction or a reason. A complete height appears as `Height: 5 ft 10 in` alongside the other vitals. Empty height stays out of the message; incomplete or invalid heights are reviewed before copying. Existing saved forms gain the fields while keeping their answers.
 
 Complete shifts now save persistently on this device in ordinary browser tabs as well as the installed app. Reopening offers all patient answers, checklists, copied-message history, and houses without an eight-hour cutoff. Storage failures and conflicting windows remain visible; an older window cannot overwrite a newer saved shift.
 

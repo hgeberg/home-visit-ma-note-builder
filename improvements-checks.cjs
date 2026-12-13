@@ -24,7 +24,7 @@ test('Persistent copy and Office states remain visible and Retry works from Pati
 test('Message differences show changed fields, exclude checklist edits, and clear on recopy', async p=>{
   await seed(p);await f(p,'f_symptoms').fill('Original symptoms');await copy(p);
   await f(p,'f_symptoms').fill('Changed symptoms <literal>');await p.getByRole('button',{name:'Same patient, keep editing',exact:true}).click();
-  await f(p,'changeDetails').locator('summary').click();
+  assert.equal(await f(p,'changeDetails').evaluate(el=>el.open && !!el.closest('.message-rail')),true);
   assert.match(await f(p,'changeDetails').locator('del').innerText(),/Original symptoms/);
   assert.match(await f(p,'changeDetails').locator('ins').innerText(),/Changed symptoms <literal>/);
   assert.equal(await f(p,'changeDetails').locator('literal').count(),0);

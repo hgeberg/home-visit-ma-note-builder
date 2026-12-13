@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.7.5">
+<meta name="note-builder-version" content="v9.8.0">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -381,10 +381,10 @@ textarea.inp{min-height:84px;resize:vertical}
   :root[data-message-compact] .message-hint{display:none}
   :root[data-message-compact] .message-card>.sec-title{padding-top:10px}
   :root[data-message-compact] .message-rail .out-wrap{padding:8px 12px 12px}
-  :root[data-message-compact] .message-rail .output{min-height:64px}
+  :root[data-message-compact] .message-rail .output{min-height:48px}
   :root[data-message-compact] .message-rail .actions{margin-top:8px}
-  :root[data-message-compact] .message-rail .actions .btn{min-height:40px}
-  :root[data-message-compact] .message-rail [data-local-id="copyBtn"]{grid-column:1;grid-row:1}
+  :root[data-message-compact] .message-rail .actions .btn{min-height:40px;padding-block:2px}
+  :root[data-message-compact] .message-rail [data-local-id="copyBtn"]{grid-column:1;grid-row:1;line-height:1.15}
   :root[data-message-compact] .message-rail .message-new-house{grid-column:2;grid-row:1}
 }
 /* iPad held upright: short answers share a row (Temp, O2 and HR three across; pairs of short answers two
@@ -423,6 +423,31 @@ textarea.inp{min-height:84px;resize:vertical}
 .house-offer-all{display:block;width:100%;margin-top:10px}
 .todo-list{list-style:none;display:grid;gap:6px;margin:0;padding:6px 16px 14px}
 .todo-item{display:block;width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--warn-line);border-radius:10px;background:var(--warn-soft);color:var(--warn);font:inherit;font-size:13.5px;font-weight:650;line-height:1.35;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.pinned-patient,.section-controls,.test-clock{display:flex;align-items:center;gap:8px;min-width:0}
+.pinned-patient{justify-content:space-between;font-size:14px;padding:0 3px 6px;color:var(--accent-text)}
+.pinned-patient strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pinned-patient span{flex:none;font-variant-numeric:tabular-nums}
+.section-controls .seg{flex:1;min-width:0;grid-template-columns:0.8fr 1.2fr}
+.sections-btn{font-size:14px;min-height:46px;padding-inline:10px}
+.house-patient-nav .btn[aria-current="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+[data-local-id="copyBtn"]{min-width:0;overflow:hidden}
+[data-local-id="copyBtn"][data-patient]:not([data-patient=""])::after{content:attr(data-patient);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.message-rail .change-details{flex:none;max-height:200px;overflow:auto;font-size:14px;margin:10px 0 0}
+.change-details p,.change-details ul{margin:6px 0}
+.return-review{width:100%;margin-top:5px;color:var(--accent-text);border-color:var(--accent)}
+.review-list{display:grid;gap:8px;list-style:none;padding:0}
+.test-clock{margin-top:10px;justify-content:space-between;flex-wrap:wrap;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent-text)}
+.test-clock .btn{min-height:40px}
+.sheet [type="datetime-local"]{min-width:0;max-width:100%}
+@media(max-width:480px){
+  .section-controls{gap:4px}
+  .section-controls .tab,.sections-btn{font-size:13px;gap:3px;padding-inline:2px}
+  .sections-btn{padding-inline:7px}
+  .section-controls .badge{padding-inline:4px}
+  .pinned-patient{font-size:13px}
+  .actions-inner{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .actions-inner [data-local-id="copyBtn"]{grid-column:1/-1;grid-row:1}
+}
 .todo-item:hover{border-color:var(--warn)}
 .note-fold>summary{cursor:pointer;font-size:13.5px;font-weight:720;color:var(--accent-text);padding:4px 0;min-height:32px}
 .note-fold>.note{margin-top:6px}
@@ -462,7 +487,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.7.5</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.8.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -593,10 +618,15 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
     <div class="visit-workspace">
     <div class="visit-main">
     <nav class="tabs" aria-label="Patient sections">
+      <div class="pinned-patient"><strong id="pinName"></strong><span id="pinDob"></span></div>
+      <div class="section-controls">
       <div class="seg" role="tablist">
         <button type="button" class="tab" role="tab" id="tab-visit" aria-controls="panel-visit" aria-selected="true">Form</button>
         <button type="button" class="tab" role="tab" id="tab-check" aria-controls="panel-check" aria-selected="false">Checklist <span class="badge" id="badge-check"></span></button>
       </div>
+      <button type="button" class="btn sections-btn" id="sectionsBtn" aria-haspopup="dialog">Sections</button>
+      </div>
+      <button type="button" class="btn return-review" id="returnReview" hidden>Return to copy review</button>
     </nav>
     <section id="houseOffer" class="card house-offer" aria-labelledby="houseOfferTitle" hidden>
       <div class="house-offer-head">
@@ -628,6 +658,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
       </div>
       <div id="status" class="patient-status" role="status" aria-live="polite"></div>
     </div>
+    <details id="changeDetails" class="change-details" hidden></details>
     <section id="todoCard" class="card todo-card" aria-labelledby="todoTitle" hidden>
       <h3 id="todoTitle" class="sec-title">Still to do</h3>
       <ul id="todoList" class="todo-list"></ul>
@@ -690,6 +721,18 @@ function visitViewportBottom(top, height){
   }
   return bottom;
 }
+function markCurrentPatient(id){
+  for(const button of housePatientNav.children){
+    const current = button.getAttribute('aria-controls') === id;
+    if(current === (button.getAttribute('aria-current') === 'true')) continue;
+    if(!current){ button.removeAttribute('aria-current'); continue; }
+    button.setAttribute('aria-current','true');
+    const box = button.getBoundingClientRect(), nav = housePatientNav.getBoundingClientRect();
+    if(widePatientSidebar.matches){
+      if(box.top < nav.top || box.bottom > nav.bottom) housePatientNav.scrollTop += box.top - nav.top;
+    }else if(box.left < nav.left || box.right > nav.right) housePatientNav.scrollLeft += box.left - nav.left;
+  }
+}
 function updateMessageViewport(){
   messageViewportFrame = 0;
   const top = Math.max(0, messageViewport?.offsetTop || 0);
@@ -704,6 +747,12 @@ function updateMessageViewport(){
   style.setProperty('--house-nav-sticky-height', houseNavHeight + 'px');
   // Let the patient tabs scroll away when the sticky bars and keyboard leave too little room to edit.
   const formRoom = visitViewportBottom(top, height) - top - workspaceHeight - houseNavHeight;
+  if(housePatientNav.getClientRects().length){
+    const anchor = top + workspaceHeight + houseNavHeight + Math.max(1, formRoom * 0.35);
+    const cards = Array.from(document.querySelectorAll('#patients .patient:not([hidden])'));
+    const current = cards.find(card => card.getBoundingClientRect().bottom > anchor) || cards.at(-1);
+    if(current) markCurrentPatient(current.id);
+  }
   document.documentElement.toggleAttribute('data-house-nav-compact', houseNavHeight > 0 && formRoom < 132);
   document.documentElement.toggleAttribute('data-message-compact', height < 430);
   // Near the final field, the grid's bottom can otherwise push a tall sticky
@@ -1021,6 +1070,22 @@ function drainPatientSheets(){
   }
 }
 document.querySelector('#clearShiftDialog').addEventListener('close', drainPatientSheets);
+function paintClock(clock){
+  const start = Number(clock.dataset.start);
+  const elapsed = Math.floor((Date.now() - start) / 1000);
+  const display = !start ? 'Start time unknown' : elapsed < 0 ? 'Check start time' :
+    Math.floor(elapsed / 60) + ' min ' + String(elapsed % 60).padStart(2,'0') + ' s elapsed · Started ' + fmtTime(start);
+  if(clock.firstChild.textContent !== display) clock.firstChild.textContent = display;
+}
+function updateTestClocks(){
+  if(document.hidden) return;
+  for(const clock of document.querySelectorAll('.test-clock:not([hidden])')){
+    if(!clock.closest('[hidden]')) paintClock(clock);
+  }
+}
+setInterval(updateTestClocks, 1000);
+document.addEventListener('visibilitychange', updateTestClocks);
+
 function mountPatient(root, seed, page){
 const prefix = root.id + '_';
 const localSelector = sel => sel.replace(/#([\w-]+)/g, (_, id) => '#' + prefix + id);
@@ -1816,6 +1881,7 @@ function reconcileValues(values, layout, migrations){
         const state = {on:true};
         if(item.kind !== 'done' && ['Positive','Negative','running'].includes(old.r)){
           state.r = old.r;
+          if(old.r === 'running' && Number.isFinite(old.startedAt) && old.startedAt > 0 && old.startedAt < 8640000000000000) state.startedAt = old.startedAt;
           const subtype = migrate('subtypes', f.id, old.s, item.id);
           if(old.r === 'Positive' && item.sub && item.sub.includes(subtype)) state.s = subtype;
           if(canMarkTestAwareness(item, state) && awareness?.underPositive && awareness.opts.includes(old.aware)) state.aware = old.aware;
@@ -1972,7 +2038,12 @@ function vitalMeasurement(id, value){
   if(!unit) return text + ' lb';
   return /^(?:lbs?\.?|pounds?|kgs?\.?|kilos?|kilograms?|g\.?|grams?|oz\.?|ounces?|st\.?|stones?)$/i.test(unit) ? text : '';
 }
+function zeroHeight(vals){
+  const feet = String(vals.height_ft ?? '').trim(), inches = String(vals.height_in ?? '').trim();
+  return (!feet || feet === '0') && /^0+(?:\.0+)?$/.test(inches);
+}
 function heightParts(vals){
+  if(zeroHeight(vals)) return null;
   let feet = String(vals.height_ft ?? '').trim(), inches = String(vals.height_in ?? '').trim();
   if(!feet && /^\d{1,3}(?:\.\d+)?$/.test(inches) && Number(inches) < 120){
     const [whole, fraction] = inches.split('.');
@@ -2066,7 +2137,7 @@ function buildOutput(vals, layout = L){
         if(height) lines.push('Height: ' + height.feet + ' ft ' + height.inches + ' in');
         else {
           hasInvalidEntry = true;
-          need('Height: enter feet and inches (0 to less than 12 inches)', 'height_ft');
+          need(zeroHeight(vals) ? 'Height: must be greater than zero. Correct it or choose a reason.' : 'Height: enter feet and inches (0 to less than 12 inches)', 'height_ft');
         }
       }
       continue;
@@ -2147,7 +2218,7 @@ function buildOutput(vals, layout = L){
   if(layout.njGuidelinesVersion === 1){
     for(const [id, label, missing] of [['temp', 'Temperature', ctx.missingTemp], ['weight', 'Weight', ctx.missingWeight], ['height', 'Height', ctx.missingHeight]]){
       const field = id === 'height' ? 'height_ft' : id;
-      if(visitFields.some(f => f.id === field) && missing && !String(vals[id + '_reason'] || '').trim()) need(label + ': enter a measurement or explain why it was unavailable / refused', field);
+      if(visitFields.some(f => f.id === field) && missing && !(id === 'height' && zeroHeight(vals)) && !String(vals[id + '_reason'] || '').trim()) need(label + ': enter a measurement or explain why it was unavailable / refused', field);
     }
     if(ctx.strepLabNeedsReview) need('Positive rapid strep: confirm the strep lab was specifically requested by the clinician', 'strep_lab_requested');
     if(ctx.viralLabNeedsReview) need('Positive rapid flu / COVID: confirm 4plex, RPP, or the matching PCR was specifically requested by the clinician', 'viral_lab_requested');
@@ -2282,6 +2353,8 @@ function drainSheets(){ drainPatientSheets(); }
 /* ---------- rendering ---------- */
 
 function renderAll(){
+  lastControl = jumpBack = null;
+  $('#returnReview').hidden = true;
   normalizeLayout();
   pruneValues();
   for(const t of PATIENT_TABS){
@@ -2303,7 +2376,6 @@ function renderAll(){
 function renderVisit(p){
   if(layoutWarning) p.append(h('div', {id:'layoutWarning', class:'banner warn', role:'status', text:layoutWarning}));
   p.append(h('div', {id:'sentBanner', class:'banner ok', hidden:true}));
-  p.append(h('details', {id:'changeDetails', class:'change-details', hidden:true}));
   if(preservedAnswers.length){
     p.append(h('details', {class:'preserved-answers'}, h('summary', {text:'Preserved answers (' + preservedAnswers.length + ')'}),
       h('p', {class:'small', text:'Original answers affected by layout changes. These are kept for reference and are not included in the message.'}),
@@ -2417,7 +2489,8 @@ function renderSection(sec){
         h('div', {class:'flabel', id:'heightLabel', text:'Height'}),
         h('div', {class:'height-inputs', role:'group', 'aria-labelledby':'heightLabel'},
           h('div', {}, ...textField({...feet, label:'Feet'})), h('div', {}, ...textField({...inches, label:'Inches'}))),
-        h('p', {class:'small', text:'Or leave Feet blank and enter total inches.'})));
+        h('p', {class:'small', text:'Or leave Feet blank and enter total inches.'}),
+        h('div', {class:'vital-typo', id:'heightZero', hidden:true, role:'status'})));
     }else grid.append(renderField(sec, f));
   }
   card.append(grid);
@@ -2547,7 +2620,30 @@ function nextOnEnter(event){
 
 // Under each vital, a number that looks like a typo is pointed out, with its likely fix when there is
 // one. A new warning waits until the box is left, so it does not flash while the number is typed.
+function clearZeroHeight(){
+  if(!zeroHeight(V)) return;
+  for(const id of ['height_ft','height_in']){
+    delete V[id];
+    const input = $('#f_' + id);
+    if(input) input.value = '';
+  }
+}
 function renderVitalTypos(){
+  const warning = $('#heightZero');
+  const showZero = zeroHeight(V);
+  if(warning && showZero !== warning.hasChildNodes()){
+    warning.hidden = !showZero;
+    warning.replaceChildren();
+    if(!warning.hidden){
+      warning.append(h('p', {text:'Height must be greater than zero. Correct it or choose why it was unavailable.'}),
+        h('div', {class:'row'}, ...['Unable to obtain','Pt refused'].map(reason =>
+          h('button', {type:'button', class:'btn', text:reason, onclick:() => {
+            clearZeroHeight();
+            V.height_reason = reason;
+            refresh({user:true});
+          }}))));
+    }
+  }
   for(const box of $$('[data-typo-of]')){
     const id = box.dataset.typoOf, input = $('#f_' + id);
     const typo = vitalTypo(id, V[id]);
@@ -2638,6 +2734,29 @@ function choiceField(f){
   return parts;
 }
 
+function editStartTime(field, item){
+  const state = V[field]?.[item.id];
+  if(!state?.on || state.r !== 'running') return;
+  const localValue = t => {
+    const d = new Date(t);
+    return new Date(t - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+  };
+  const input = h('input', {type:'datetime-local', class:'inp', id:'testStart', value:localValue(state.startedAt || Date.now())});
+  const error = h('p', {class:'err', role:'alert'});
+  sheet({title:item.n + ' start time',body:[h('label', {class:'flabel', for:'testStart',text:'Local date and time'}),input,error],
+    buttons:[{label:'Save start time',kind:'primary',validate:() => {
+      const t = Date.parse(input.value);
+      if(!Number.isFinite(t) || t <= 0 || t > Date.now()){
+        error.textContent = 'Enter a valid start time that is not in the future.';
+        return false;
+      }
+      return page.canUpdateVisit();
+    }, on:() => {
+      if(V[field]?.[item.id] !== state || state.r !== 'running') return;
+      state.startedAt = Date.parse(input.value);
+      refresh({user:true});
+    }},{label:'Cancel'}]});
+}
 function testsField(f){
   const box = h('div', {class:'tests'});
   for(const it of f.items || []){
@@ -2663,10 +2782,14 @@ function testsField(f){
           delete s.aware;
           if(s.r === r){ delete s.r; delete s.s; }
           else { s.r = r; if(r !== 'Positive') delete s.s; }
+          if(s.r === 'running') s.startedAt = Date.now();
+          else delete s.startedAt;
           refresh({user:true, field:id});
         }}));
       }
       row.append(res);
+      row.append(h('div', {class:'test-clock',hidden:true}, h('span',{}),
+        h('button', {type:'button',class:'btn small',text:'Edit start time',onclick:() => editStartTime(f.id, it)})));
       if(it.sub && it.sub.length){
         const sub = h('div', {class:'chips sub', role:'radiogroup', 'aria-label':it.n + ' type'}, h('span', {class:'sublabel', text:'Type'}));
         it.sub.forEach((sv, i) => {
@@ -2818,6 +2941,14 @@ function refresh(opts){
       r.hidden = !on;
       r.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-checked', s.r === b.dataset.r ? 'true' : 'false'));
     }
+    const clock = row.querySelector('.test-clock');
+    if(clock){
+      clock.hidden = !on || s.r !== 'running';
+      if(!clock.hidden){
+        clock.dataset.start = s.startedAt || '';
+        paintClock(clock);
+      }
+    }
     const sub = row.querySelector('.sub');
     if(sub){
       sub.hidden = !(on && s.r === 'Positive');
@@ -2884,14 +3015,22 @@ function renderSent(text){
   const b = $('#sentBanner');
   if(!b) return;
   b.hidden = !M.sentAt;
-  if(!M.sentAt){ b.textContent = ''; $('#changeDetails').hidden = true; return; }
+  if(!M.sentAt){
+    b.textContent = '';
+    const details = $('#changeDetails');
+    details.hidden = true;
+    if(details.hasChildNodes()) details.replaceChildren();
+    return;
+  }
   const changed = text !== M.sentText;
   b.className = 'banner ' + (changed ? 'warn' : 'ok');
   b.textContent = changed
     ? 'Copied at ' + fmtTime(M.sentAt) + ', but you changed it since. Copy it again before you post.'
     : 'Copied at ' + fmtTime(M.sentAt) + '. Use Add another patient below for the next person.';
   const details = $('#changeDetails');
+  if(changed && details.hidden){ details.open = true; details.scrollTop = 0; }
   details.hidden = !changed;
+  if(!changed && details.hasChildNodes()) details.replaceChildren();
   if(changed){
     const before = M.sentText.split('\n').filter(Boolean), after = text.split('\n').filter(Boolean);
     const difference = (a, b) => {
@@ -2899,7 +3038,7 @@ function renderSent(text){
       return a.filter(line => { const n = counts.get(line) || 0; if(n){ counts.set(line, n - 1); return false; } return true; });
     };
     const removed = difference(before, after), added = difference(after, before);
-    details.replaceChildren(h('summary', {text:'See what changed since copying'}));
+    details.replaceChildren(h('summary', {text:'Changes since copying'}));
     if(removed.length) details.append(h('p', {text:'Previously copied'}), h('ul', {}, removed.map(line => h('li', {}, h('del', {text:line})))));
     if(added.length) details.append(h('p', {text:'Current message'}), h('ul', {}, added.map(line => h('li', {}, h('ins', {text:line})))));
     if(!removed.length && !added.length) details.append(h('p', {text:'The order or spacing of the message changed.'}));
@@ -2936,6 +3075,8 @@ function renderCopyButton(text = buildOutput(V).text){
   button.classList.toggle('copied', !busy && copied);
   button.classList.toggle('recopy', !busy && changed);
   const shown = !busy && copied ? '✓ ' + label : label;
+  const target = String(V.name || '').trim() || copyTarget;
+  if(button.dataset.patient !== target) button.dataset.patient = target;
   if(button.textContent !== shown) button.textContent = shown;
   button.setAttribute('aria-label', (busy ? 'Copy in progress' : copied ? label + '. Copy again' : label) + (copyTarget ? ' for ' + copyTarget : ''));
 }
@@ -3315,7 +3456,21 @@ function resumePatient(){
 
 /* ---------- copy ---------- */
 
-function onCopy(byHand = false){
+let reviewByHand = false;
+function reviewWarnings(warnings, byHand, saveVitals){
+  return h('ul', {class:'review-list'}, warnings.map(({text,target}) => {
+    if(!target) return h('li',{text});
+    return h('li',{}, h('button',{type:'button', class:'todo-item', text, data:{reviewTarget:target},onclick:() => {
+      if(!page.canUpdateVisit() || (saveVitals && !saveVitals())) return;
+      closeSheet();
+      reviewByHand = byHand;
+      $('#returnReview').hidden = false;
+      if(!revealTarget(target)) flash('Open the form to review this item.', 'warn');
+      drainSheets();
+    }}));
+  }));
+}
+function onCopy(byHand = false, fromReview = false){
   if(!page.canUpdateVisit()){ flash('This tab can’t save a copy. Open the current saved shift first.', 'warn'); return; }
   commitTypedDates();
   const res = buildOutput(V);
@@ -3326,18 +3481,25 @@ function onCopy(byHand = false){
     {id:'height', label:'Height', field:'height_ft', missing:res.ctx.missingHeight},
     {id:'weight', label:'Weight', field:'weight', missing:res.ctx.missingWeight}
   ].filter(vital => vital.missing && fieldById(vital.field)) : [];
-  const warn = res.issues.filter(issue => !missing.some(vital => issue.startsWith(vital.label + ':') && /enter a measurement|enter feet and inches/.test(issue)));
-  if(fieldById('inspic') && !V.inspic) warn.unshift('Insurance pic box isn’t ticked');
-  if(missing.length){ vitalCopyReview(missing, warn, copy); return; }
+  const warn = res.issues.map((text,i) => ({text, target:res.targets[i]})).filter(({text}) =>
+    !missing.some(vital => text.startsWith(vital.label + ':') && /enter a measurement|enter feet and inches|must be greater than zero/.test(text)));
+  if(fieldById('inspic') && !V.inspic) warn.unshift({text:'Insurance pic box isn’t ticked',target:'inspic'});
+  $('#returnReview').hidden = true;
+  if(missing.length){ vitalCopyReview(missing, warn, copy, byHand); return; }
   if(warn.length){
-    sheet({ title:'Before you copy', body:['Check these first:', h('ul', {class:'steplist'}, warn.map(w => h('li', {text:w})))],
+    sheet({ title:'Before you copy', body:['Tap an item to fix it, then return to review.', reviewWarnings(warn, byHand)],
       buttons:[ {label:'Go back', kind:'primary'}, {label:'Copy anyway', on:() => copy(buildOutput(V).text)} ] });
+    return;
+  }
+  if(fromReview){
+    sheet({title:'Ready to copy',body:['No warnings left for ' + copyTarget + '.'],
+      buttons:[{label:byHand ? 'Copy by hand' : 'Copy message',kind:'primary',on:() => copy(buildOutput(V).text)}, {label:'Go back'}]});
     return;
   }
   copy(res.text);
 }
 
-function vitalCopyReview(missing, warnings, finishCopy){
+function vitalCopyReview(missing, warnings, finishCopy, byHand){
   const error = h('p', {class:'err', role:'alert'});
   const editedMeasurements = new Set(), appliedMeasurements = new Set();
   const rows = missing.map(vital => {
@@ -3412,11 +3574,13 @@ function vitalCopyReview(missing, warnings, finishCopy){
     });
     const node = h('fieldset', {class:'vital-copy-review', data:{vitalReview:vital.id}},
       h('legend', {text:measurementFields.some(id => String(V[id] ?? '').trim()) ? 'Review ' + vital.label.toLowerCase() : vital.label + ' is missing'}),
+      vital.id === 'height' && zeroHeight(V) ? h('p',{class:'err',text:'Height must be greater than zero.'}) : null,
       group, measurementBox, explanation);
     update();
     return {node, selected:() => selected, invalidMeasurement:() => selected === 'measurement' && !measurement(),
       invalidLabel:vital.label, save:() => {
       const key = vital.id + '_reason';
+      if(vital.id === 'height' && ['unable','refused'].includes(selected)) clearZeroHeight();
       if(selected === 'measurement'){
         const values = measurement();
         if(!values) return;
@@ -3436,20 +3600,23 @@ function vitalCopyReview(missing, warnings, finishCopy){
       else delete V[key];
     }};
   });
-  const copy = () => {
-    if(lifecycle.signal.aborted || !page.canUpdateVisit()) return;
+  const applyVitals = () => {
+    if(lifecycle.signal.aborted || !page.canUpdateVisit()) return false;
     rows.forEach(row => row.save());
     for(const id of editedMeasurements){
       if(appliedMeasurements.has(id)) rememberField('f_' + id);
     }
     refresh();
-    finishCopy(buildOutput(V).text);
+    return true;
+  };
+  const copy = () => {
+    if(applyVitals()) finishCopy(buildOutput(V).text);
   };
   const validate = skipMissing => {
     const invalid = rows.find(row => row.invalidMeasurement());
     if(invalid){
       const format = {
-        Height:'feet and inches (inches must be less than 12), or total inches with Feet blank.',
+        Height:'feet and inches (inches must be less than 12), or total inches with Feet blank. Height must be greater than zero.',
         Temperature:'a measurement such as 98.6 °F or 37 °C, or choose a reason instead.',
         Weight:'a measurement such as 145 lb or 65.8 kg, or choose a reason instead.'
       };
@@ -3463,7 +3630,7 @@ function vitalCopyReview(missing, warnings, finishCopy){
   sheet({title:'Missing vitals', body:[
     'Enter each measurement or choose why it was not recorded. Copy anyway skips vitals left without a valid measurement or reason.',
     ...rows.map(row => row.node),
-    warnings.length ? h('div', {}, h('p', {text:'Also check:'}), h('ul', {class:'steplist'}, warnings.map(text => h('li', {text})))) : null,
+    warnings.length ? h('div', {}, h('p', {text:'Also check: Tap to save your entries and fix an item.'}), reviewWarnings(warnings, byHand, () => validate(true) && applyVitals())) : null,
     error
   ], buttons:[
     {label:'Go back'},
@@ -3831,7 +3998,41 @@ function updateSheet(){
 
 /* ---------- wiring ---------- */
 
+// Section jumps are local to this patient and do not replace the saved resume field.
+let lastControl = null, jumpBack = null;
+function openSections(){
+  const choices = $$('#panel-visit section[data-sec]').filter(card => !card.hidden).map(card => {
+    const heading = card.querySelector('.sec-title');
+    return {label:heading.textContent, restoreFocus:false, on:() => {
+      if(!jumpBack) jumpBack = lastControl;
+      if(tab !== 'visit') setTab('visit', false);
+      heading.tabIndex = -1;
+      heading.focus({preventScroll:true});
+      const tabs = $('.tabs');
+      const offset = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) +
+        (getComputedStyle(tabs).position === 'sticky' ? tabs.offsetHeight : 0);
+      window.scrollBy(0, card.getBoundingClientRect().top - offset - 6);
+    }};
+  });
+  if(jumpBack && (!jumpBack.isConnected || jumpBack.closest('[hidden]:not([role="tabpanel"])'))) jumpBack = null;
+  const back = jumpBack;
+  if(back){
+    const label = back.labels?.[0]?.textContent || back.closest('.testrow')?.dataset.testName ||
+      back.closest('.field')?.querySelector('.flabel')?.textContent || 'previous field';
+    choices.unshift({label:'Back to ' + label, kind:'primary', restoreFocus:false, on:() => {
+      jumpBack = null; lastControl = back; revealControl(back);
+    }});
+  }
+  sheet({title:'Jump to section', buttons:[...choices, {label:'Cancel'}]});
+}
+
 function bind(){
+  $('#sectionsBtn').addEventListener('click', openSections);
+  root.addEventListener('focusin', e => {
+    if(e.target.matches('input,textarea:not(.output),[role="radio"]')) lastControl = e.target;
+    if(!housePatientNav.hidden) markCurrentPatient(root.id);
+  });
+  $('#returnReview').addEventListener('click', () => onCopy(reviewByHand, true));
   for(const t of PATIENT_TABS) $('#tab-' + t).addEventListener('click', () => setTab(t));
   $('.seg').addEventListener('keydown', e => {
     if(!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || e.target.getAttribute('role') !== 'tab') return;
@@ -3923,6 +4124,9 @@ return {
     const name = String(V.name || '').trim();
     $('#patientTitle').textContent = 'Patient ' + number + (name ? ' · ' + name : '');
     const label = 'Patient ' + number + (name ? ', ' + name : '');
+    $('#pinName').textContent = name || 'Patient ' + number;
+    const dob = fullYearDob(V.dob || '');
+    $('#pinDob').textContent = dob && validDob(dob) ? 'DOB ' + dob : dob ? 'Check DOB' : 'DOB missing';
     $('#output').setAttribute('aria-label', label + ' Teams message');
     if(copyTarget !== label){ copyTarget = label; renderCopyButton(); }
     $('#newBtn').setAttribute('aria-label', 'Clear ' + label);
@@ -4659,6 +4863,7 @@ function createPatientPage(){
       const signature = JSON.stringify(current.map((patient, i) => [patient.root.id, ...labels[i]]));
       if(signature === houseNavSignature) return;
       houseNavSignature = signature;
+      if(typeof scheduleMessageViewport === "function") scheduleMessageViewport();
       houseNav.replaceChildren();
       if(current.length < 2) return;
       current.forEach((patient, i) => {
@@ -4671,7 +4876,10 @@ function createPatientPage(){
         button.title = button.textContent;
         button.setAttribute('aria-controls', patient.root.id);
         button.addEventListener('click', () => {
-          if(page.isCurrentShift() && !houseNav.hidden) patient.resume();
+          if(page.isCurrentShift() && !houseNav.hidden){
+            patient.resume();
+            markCurrentPatient(patient.root.id);
+          }
         });
         houseNav.append(button);
       });
