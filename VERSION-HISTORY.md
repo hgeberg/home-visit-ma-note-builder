@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.8.1: Office stays on the next patient, and the change list folds while typing (December 12, 2026)
+
+In Office, checking Completed no longer scrolls the page down to that patient in Completed. The next patient in the list moves up into its place, ready to check. After a copied visit is changed, the list of changes beside Copy folds to one line while a box in the form is being typed in, so the Teams message keeps its room above the keyboard. It opens again once typing stops, and a tap on the line opens it at any time.
+
 ## v9.8.0 (December 12, 2026)
 
 - Tap a copy warning to fix that field and return to review.

@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.8.0">
+<meta name="note-builder-version" content="v9.8.1">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -487,7 +487,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.8.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.8.1</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -2455,8 +2455,16 @@ function officeCard(o){
   return card;
 }
 
+// Checking a patient keeps the view on the list being worked through: the next patient in that list
+// slides into the checked card's place, instead of the page following the card to the other list.
 function setOfficeCompleted(id, completed){
   let entry;
+  const cardOf = officeId => Array.from(page.officeContent.querySelectorAll('.office-patient')).find(el => el.dataset.officeId === officeId);
+  const before = cardOf(id), list = before?.closest('[data-office-status]');
+  const siblings = list ? Array.from(list.querySelectorAll('.office-patient')) : [];
+  const at = siblings.indexOf(before);
+  const nextId = (siblings[at + 1] || siblings[at - 1])?.dataset.officeId;
+  const top = before ? before.getBoundingClientRect().top : null;
   mutateOffice(() => {
     entry = office.find(o => o.id === id);
     if(entry) entry.completed = completed;
@@ -2464,6 +2472,16 @@ function setOfficeCompleted(id, completed){
   const status = document.querySelector('#officeCompletionStatus');
   status.textContent = !entry ? 'This entry is no longer available.'
     : (entry.name || 'Patient') + (completed ? ' moved to Completed.' : ' moved to Incomplete.');
+  const listStatus = list?.dataset.officeStatus;
+  const sameList = listStatus && page.officeContent.querySelector('[data-office-status="' + listStatus + '"]');
+  const next = nextId && cardOf(nextId);
+  const target = next || sameList?.querySelector('.office-group-title');
+  if(entry && target && top !== null){
+    const bar = document.querySelector('.workspace-tools').getBoundingClientRect();
+    window.scrollBy(0, target.getBoundingClientRect().top - Math.max(top, bar.bottom + 8));
+    (next?.querySelector('[data-office-completed]') || target).focus({preventScroll:true});
+    return;
+  }
   const checkbox = Array.from(page.officeContent.querySelectorAll('[data-office-completed]')).find(el => el.dataset.officeCompleted === id);
   if(checkbox){ checkbox.focus({preventScroll:true}); checkbox.closest('.office-completion').scrollIntoView({block:'nearest'}); }
   else document.querySelector('#officeHeading').focus({preventScroll:true});
@@ -3011,6 +3029,25 @@ function renderTagLine(ctx){
   el.textContent = parts.length ? 'Tag when you post: ' + parts.join(' and ') + '.' : '';
 }
 
+// While a box in the form is being typed in, the iPad keyboard is up and the panel beside the form is
+// short. The list of changes then folds to one line so the Teams message keeps its room.
+let pressing = false, settle = 0;
+function typingInForm(){
+  const el = document.activeElement;
+  return !!el && root.contains(el) && el.matches('input:not([type="checkbox"]):not([type="radio"]):not([type="button"]),textarea:not(.output)');
+}
+function changeSummary(details){
+  if(details.open) return 'Changes since copying';
+  const count = Number(details.dataset.count) || 0;
+  return (count ? count + (count === 1 ? ' change' : ' changes') : 'Message changed') + ' since copying. Tap to see';
+}
+function foldChanges(mayOpen = true){
+  const details = $('#changeDetails');
+  if(!details || details.hidden) return;
+  const typing = typingInForm();
+  if(typing && details.open){ details.open = false; details.dataset.folded = 'typing'; }
+  else if(mayOpen && !pressing && !typing && details.dataset.folded === 'typing' && !details.contains(document.activeElement)){ details.open = true; details.dataset.folded = ''; }
+}
 function renderSent(text){
   const b = $('#sentBanner');
   if(!b) return;
@@ -3028,7 +3065,12 @@ function renderSent(text){
     ? 'Copied at ' + fmtTime(M.sentAt) + ', but you changed it since. Copy it again before you post.'
     : 'Copied at ' + fmtTime(M.sentAt) + '. Use Add another patient below for the next person.';
   const details = $('#changeDetails');
-  if(changed && details.hidden){ details.open = true; details.scrollTop = 0; }
+  if(changed && details.hidden){
+    // A change usually starts while typing, so the list starts folded and opens once the keyboard closes.
+    details.open = !typingInForm();
+    details.dataset.folded = details.open ? '' : 'typing';
+    details.scrollTop = 0;
+  }
   details.hidden = !changed;
   if(!changed && details.hasChildNodes()) details.replaceChildren();
   if(changed){
@@ -3038,7 +3080,9 @@ function renderSent(text){
       return a.filter(line => { const n = counts.get(line) || 0; if(n){ counts.set(line, n - 1); return false; } return true; });
     };
     const removed = difference(before, after), added = difference(after, before);
-    details.replaceChildren(h('summary', {text:'Changes since copying'}));
+    const count = Math.max(removed.length, added.length);
+    details.dataset.count = count;
+    details.replaceChildren(h('summary', {text:changeSummary(details)}));
     if(removed.length) details.append(h('p', {text:'Previously copied'}), h('ul', {}, removed.map(line => h('li', {}, h('del', {text:line})))));
     if(added.length) details.append(h('p', {text:'Current message'}), h('ul', {}, added.map(line => h('li', {}, h('ins', {text:line})))));
     if(!removed.length && !added.length) details.append(h('p', {text:'The order or spacing of the message changed.'}));
@@ -4028,6 +4072,23 @@ function openSections(){
 
 function bind(){
   $('#sectionsBtn').addEventListener('click', openSections);
+  // Focus landing on a button must not open the list: it would move that button under the pointer.
+  root.addEventListener('focusin', () => foldChanges(false));
+  // Wait a moment on focusout: moving from one box to the next keeps the list folded. A tap that closes
+  // the keyboard (such as on Copy) finishes first, so the list never opens under a finger mid-tap.
+  const afterPress = () => { clearTimeout(settle); settle = setTimeout(() => { pressing = false; foldChanges(); }, 0); };
+  document.addEventListener('pointerdown', () => { pressing = true; clearTimeout(settle); }, {capture:true, signal:lifecycle.signal});
+  window.addEventListener('click', afterPress, {signal:lifecycle.signal});
+  document.addEventListener('pointercancel', afterPress, {capture:true, signal:lifecycle.signal});
+  document.addEventListener('pointerup', () => { clearTimeout(settle); settle = setTimeout(() => { pressing = false; foldChanges(); }, 400); }, {capture:true, signal:lifecycle.signal});
+  root.addEventListener('focusout', () => setTimeout(foldChanges, 0));
+  // A tap on the folded line opens it by itself; it must not also be reopened as the keyboard closes.
+  $('#changeDetails').addEventListener('pointerdown', e => { if(e.target.closest('summary')) e.currentTarget.dataset.folded = ''; });
+  $('#changeDetails').addEventListener('toggle', e => {
+    const details = e.currentTarget, summary = details.querySelector('summary');
+    if(details.open) details.dataset.folded = '';
+    if(summary) summary.textContent = changeSummary(details);
+  });
   root.addEventListener('focusin', e => {
     if(e.target.matches('input,textarea:not(.output),[role="radio"]')) lastControl = e.target;
     if(!housePatientNav.hidden) markCurrentPatient(root.id);
