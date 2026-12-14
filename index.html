@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.9.0">
+<meta name="note-builder-version" content="v9.9.1">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -491,7 +491,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.9.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.9.1</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">Visits save on this device in Patients Seen. Copy a message to save labs to Office. Rapid results then update automatically.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -2391,6 +2391,14 @@ function renderVisit(p){
       h('ul', {}, preservedAnswers.map(a => h('li', {}, h('strong', {text:a.label + ': '}), a.value)))));
   }
   for(const sec of secsOf('visit')) p.append(renderSection(sec));
+  const tests = p.querySelector('.tests');
+  if(tests){
+    const box = h('textarea', {readonly:true, class:'inp', id:'resultUpdate', autocomplete:'off'});
+    box.addEventListener('click', () => box.select());
+    tests.after(h('div', {class:'result-update', hidden:true},
+      h('label', {class:'flabel', for:'resultUpdate', text:'Teams update'}),
+      box, h('button', {type:'button', class:'btn primary', text:'Copy results', onclick:() => copyResult(box)})));
+  }
 }
 
 function renderCheck(p){
@@ -2853,11 +2861,6 @@ function testsField(f){
         });
         row.append(sub);
       }
-      const resultBox = h('input', {type:'text', readonly:true, class:'inp', id:'update_' + cid, autocomplete:'off'});
-      resultBox.addEventListener('click', () => resultBox.select());
-      row.append(h('div', {class:'result-update', hidden:true},
-        h('label', {class:'flabel', for:'update_' + cid, text:'Teams update · ' + it.n}),
-        resultBox, h('button', {type:'button', class:'btn primary', text:'Copy result', onclick:() => copyResult(resultBox)})));
       row.append(h('div', {class:'test-awareness', hidden:true}));
       if(rapidLabGroup(it) === 'flu') row.append(h('div', {class:'positive-flu-preference', hidden:true},
         h('p', {class:'small', text:'Ask which flu medication the patient prefers. Treatment decisions remain with the clinician.'})));
@@ -2984,6 +2987,7 @@ function refresh(opts){
     const row = cb.closest('.checkrow');
     if(row) row.classList.toggle('done', on);
   });
+  const finished = [];
   $$('.testrow').forEach(row => {
     const s = (V[row.dataset.fid] || {})[row.dataset.item] || {};
     const on = !!s.on;
@@ -3008,15 +3012,9 @@ function refresh(opts){
       sub.hidden = !(on && s.r === 'Positive');
       sub.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-checked', s.s === b.dataset.s ? 'true' : 'false'));
     }
-    const update = row.querySelector('.result-update');
-    if(update){
-      const sent = M.sentVals?.[row.dataset.fid]?.[row.dataset.item];
-      update.hidden = !(sent?.on && sent.r === 'running' && on && ['Positive','Negative'].includes(s.r));
-      const box = update.querySelector('input'), line = update.hidden ? '' : rapidLine(row.dataset.testName, s);
-      if(box.value !== line){
-        box.value = line;
-        update.querySelector('button').textContent = 'Copy result';
-      }
+    const sent = M.sentVals?.[row.dataset.fid]?.[row.dataset.item];
+    if(sent?.on && sent.r === 'running' && on && ['Positive','Negative'].includes(s.r)){
+      finished.push(rapidLine(row.dataset.testName, s));
     }
     renderTestAwareness(row, s, on && s.r === 'Positive' && (!sub || !!s.s));
     const warning = row.querySelector('[data-rapid-lab-warning]');
@@ -3026,6 +3024,18 @@ function refresh(opts){
       warning.hidden = !message;
     }
   });
+  const update = $('.result-update');
+  if(update){
+    update.hidden = !finished.length;
+    const box = update.querySelector('textarea');
+    const lines = finished.length ? [String(V.name || '').trim(), ...finished].filter(Boolean) : [];
+    const message = lines.join('\n');
+    if(box.value !== message){
+      box.value = message;
+      box.rows = Math.max(2, lines.length);
+      update.querySelector('button').textContent = 'Copy results';
+    }
+  }
   $$('[role="radiogroup"]').forEach(group => {
     const buttons = Array.from(group.querySelectorAll('[role="radio"]')), shown = buttons.filter(button => !button.hidden);
     const selected = shown.find(button => button.getAttribute('aria-checked') === 'true') || shown[0];
@@ -3115,7 +3125,7 @@ function renderSent(text){
   const changed = text !== M.sentText;
   b.className = 'banner ' + (changed ? 'warn' : 'ok');
   b.textContent = changed && $('.result-update:not([hidden])')
-    ? 'Full message copied at ' + fmtTime(M.sentAt) + '. Use Copy result under each test for a Teams update, or copy the full message again.'
+    ? 'Full message copied at ' + fmtTime(M.sentAt) + '. Use Copy results below the tests for a Teams update, or copy the full message again.'
     : changed ? 'Copied at ' + fmtTime(M.sentAt) + ', but you changed it since. Copy it again before you post.'
     : 'Copied at ' + fmtTime(M.sentAt) + '. Use Add another patient below for the next person.';
   const details = $('#changeDetails');
@@ -3776,7 +3786,7 @@ function doCopy(text, byHand = false){
   fail();
 }
 
-// Copy only the displayed line. A result copy must never mark a full message as copied.
+// Copy only the displayed update. A result copy must never mark a full message as copied.
 async function copyResult(box){
   const text = box.value;
   if(!text || !page.canUpdateVisit()) return;
@@ -3790,15 +3800,15 @@ async function copyResult(box){
       if(!legacyCopy(text)){
         box.focus({preventScroll:true});
         box.select();
-        flash('Result selected. Use Copy to copy it by hand.', 'warn');
+        flash('Results selected. Use Copy to copy them by hand.', 'warn');
         return;
       }
     }
     if(current()){
       const button = box.parentElement.querySelector('button');
       button.textContent = '✓ Copied';
-      setTimeout(() => { button.textContent = 'Copy result'; }, 1800);
-      flash('Copied ' + text);
+      setTimeout(() => { button.textContent = 'Copy results'; }, 1800);
+      flash('Results copied');
     }
   }finally{ page.finishCopy(request); }
 }

@@ -35,7 +35,7 @@ async function checkpoint(page){
   });
 }
 
-const update = (page, id) => rapid(page, id).locator('.result-update');
+const update = page => patient(page).locator('.result-update');
 const stored = async page => page.evaluate(() => ({
   patient:JSON.parse(localStorage.getItem('hvnb_current_app_draft')).patients[0],
   office:JSON.parse(localStorage.getItem('hvnb_current_office') || '[]')
@@ -80,14 +80,15 @@ test('A result saves to the visit and completed Office entry immediately, even w
   await page.locator('#view-office').click();
   assert.match(await card.innerText(), /Rapid strep: NEGATIVE/);
   await page.locator('#view-patients').click();
-  assert.equal(await update(page,'strep').locator('input').inputValue(), 'Rapid strep: NEGATIVE');
-  assert.equal(await update(page,'flu').isVisible(), false);
+  assert.equal(await update(page).locator('textarea').inputValue(), 'SYNTHETIC RAPID LAB VISIT\nRapid strep: NEGATIVE');
+  assert.equal(await update(page).count(), 1);
   await field(page, 'f_notes').fill('SYNTHETIC NOTE');
   assert.match(await dialog(page).innerText(), /same patient/i);
 });
 
-test('Teams updates copy one test at a time, including corrected flu type, without changing the whole copy', async page => {
-  await copyRunning(page, ['flu','covid']);
+test('Teams updates combine all three finished tests under the bare patient name, including corrected flu type, without changing the whole copy', async page => {
+  await copyRunning(page, ['strep','flu','covid']);
+  await result(page,'strep','Negative').click();
   const original = await page.evaluate(() => window.lastCopy);
   await result(page, 'flu', 'Positive').click();
   await result(page, 'flu', 'A').click();
@@ -103,16 +104,17 @@ test('Teams updates copy one test at a time, including corrected flu type, witho
   assert.match(results, /Rapid flu: POSITIVE \(B\)/);
   assert.match(results, /Rapid COVID: NEGATIVE/);
   await page.locator('[data-rapid-only] button').click();
-  for(const [id, line] of [['flu','Rapid flu: POSITIVE (B)'],['covid','Rapid COVID: NEGATIVE']]){
-    assert.equal(await update(page,id).locator('input').inputValue(), line);
-    await update(page,id).getByRole('button').click();
-    assert.equal(await page.evaluate(() => window.lastCopy), line);
-    assert.equal((await stored(page)).patient.meta.sentVals.tests[id].r, 'running');
-  }
+  const expected = 'SYNTHETIC RAPID LAB VISIT\nRapid strep: NEGATIVE\nRapid flu: POSITIVE (B)\nRapid COVID: NEGATIVE';
+  assert.equal(await update(page).count(), 1);
+  assert.equal(await update(page).locator('textarea').inputValue(), expected);
+  await update(page).getByRole('button', {name:'Copy results'}).click();
+  assert.equal(await page.evaluate(() => window.lastCopy), expected);
+  for(const id of ['strep','flu','covid']) assert.equal((await stored(page)).patient.meta.sentVals.tests[id].r, 'running');
   await result(page, 'covid', 'running').click();
-  assert.equal(await update(page,'covid').isVisible(), false);
+  assert.equal(await update(page).locator('textarea').inputValue(), expected.split('\n').slice(0,3).join('\n'));
+  await selectedTest(page,'strep').uncheck();
   await selectedTest(page, 'flu').uncheck();
-  assert.equal(await update(page,'flu').isVisible(), false);
+  assert.equal(await update(page).isVisible(), false);
   assert.equal(await dialog(page).count(), 0);
 });
 
@@ -124,9 +126,9 @@ test('A blocked result copy leaves the line selected. Copying the full visit ret
     navigator.clipboard.writeText = async () => { throw Error('Synthetic clipboard block'); };
     document.execCommand = () => false;
   });
-  const box = update(page,'strep');
+  const box = update(page);
   await box.getByRole('button').click();
-  assert.equal(await box.locator('input').evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), 'Rapid strep: NEGATIVE');
+  assert.equal(await box.locator('textarea').evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), 'SYNTHETIC RAPID LAB VISIT\nRapid strep: NEGATIVE');
   assert.equal((await stored(page)).office[0].visit.vals.tests.strep.r, 'Negative');
   await page.evaluate(() => { navigator.clipboard.writeText = window.write; });
   await copy(page);

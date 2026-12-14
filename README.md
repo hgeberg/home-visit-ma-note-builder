@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.0.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.1.
 
 The highlighted patient in the house list follows the form in view. Check the name and DOB above Form and Checklist and the name on the Copy button. Tap Sections to jump to a part of the form. Open Sections again to return to the field you left.
 
@@ -40,7 +40,7 @@ Urine collection distinguishes suspected UTI from urine accompanying bloodwork. 
 
 Rapid strep, flu, and COVID each offer a `running` result alongside Positive and Negative. Select it when copying the visit before the test finishes; the message includes, for example, `Rapid flu: running`. It saves with the visit and can be replaced by the final result later. Running tests do not require a flu type or positive-result awareness.
 
-After copying a visit with a running rapid test, select Positive or Negative to see a Teams update below that test. Copy result copies just that line, such as `Rapid flu: POSITIVE (B)`. Each test has its own box. Changing the result or flu type updates the line. Copying the full visit again clears the boxes for tests included with final results.
+After copying a visit with running tests, mark the results as they come in. Copy results sends one update to the clipboard with the patient's name on the first line and each finished test on its own line. Pending tests stay out of the update. A new full copy resets which tests are pending.
 
 Rapid test edits save immediately in Patients Seen and Office without a second copy or a same-patient prompt. The original full-message copy stays available for comparison. Visits with labs show results on the existing Office card and keep any Office edits and completion status. Copied visits without labs show their results under Rapid results only in Office and do not count as lab tasks.
 
