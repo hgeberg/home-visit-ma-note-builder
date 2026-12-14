@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.0 (December 14, 2026)
+
+When a test marked running in the copied Teams message finishes, Copy result copies the test name and result, including the selected flu type. Each rapid test has its own update. Results save right away in Patients Seen and Office even when you skip copying. The same-patient question stays off for test results and still appears for other message edits. Office keeps its existing lab follow-up status and lists results for visits without labs separately.
+
 ## v9.8.1: Office stays on the next patient, and the change list folds while typing (December 12, 2026)
 
 In Office, checking Completed no longer scrolls the page down to that patient in Completed. The next patient in the list moves up into its place, ready to check. After a copied visit is changed, the list of changes beside Copy folds to one line while a box in the form is being typed in, so the Teams message keeps its room above the keyboard. It opens again once typing stops, and a tap on the line opens it at any time.

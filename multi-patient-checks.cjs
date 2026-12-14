@@ -201,7 +201,7 @@ test('the copied-patient guard can undo the edit and append a blank patient', as
 });
 
 for (const change of ['name', 'choice', 'test result']) {
-  test('undoing a copied ' + change + ' edit retains post-copy checklists and hidden history after reload', async ({ page }) => {
+  test('undoing a ' + (change === 'test result' ? 'name edit after a result correction' : change + ' edit') + ' retains post-copy checklists and hidden history after reload', async ({ page }) => {
     const first = patient(page, 0);
     await fillPatient(first, 'TEST KEEP CHECKLIST', 'original symptoms');
     await first.locator('[data-choice="abx"][data-v="Yes"]').click();
@@ -211,7 +211,7 @@ for (const change of ['name', 'choice', 'test result']) {
     await markTest(first, 'flu', 'Positive', 'B');
     await first.locator('[data-choice="aware"][data-v="Aware"]').click();
     await local(first, 'f_overnights').fill('RPP');
-    const before = await output(first);
+    let before = await output(first);
     await local(first, 'copyBtn').click();
     await acknowledgeCopyWarning(page);
     await local(first, 'sentBanner').waitFor({state:'visible'});
@@ -220,7 +220,14 @@ for (const change of ['name', 'choice', 'test result']) {
     await local(first, 'tab-visit').click();
     if (change === 'name') await local(first, 'f_name').fill('TEST NEXT PERSON');
     else if (change === 'choice') await first.locator('[data-choice="abx"][data-v="Yes"]').click();
-    else await first.locator('[data-item="flu"] [data-r="Negative"]').click();
+    else {
+      await first.locator('[data-item="flu"] [data-r="Negative"]').click();
+      assert.equal(await dialog(first).isVisible(), false);
+      assert.equal(await first.locator('.result-update:visible').count(), 0, 'Flu was already final at copy');
+      before = await output(first);
+      assert.match(before, /Rapid flu: NEGATIVE/);
+      await local(first, 'f_name').fill('TEST NEXT PERSON');
+    }
     await page.getByRole('button', {name:'No, undo this edit and add a patient', exact:true}).click();
     assert.equal(await patients(page).count(), 2);
     assert.equal(await output(first), before);
@@ -229,7 +236,9 @@ for (const change of ['name', 'choice', 'test result']) {
     assert.equal(saved.patients[0].vals.abx, 'No');
     assert.equal(saved.patients[0].vals.abx_name, 'SYNTHETIC RETAINED MEDICINE');
     assert.equal(saved.patients[0].vals.abx_when, 'Last week');
-    assert.deepEqual(saved.patients[0].vals.tests.flu, {on:true, r:'Positive', s:'B', aware:'Aware'});
+    const expected = change === 'test result' ? {on:true, r:'Negative'} : {on:true, r:'Positive', s:'B', aware:'Aware'};
+    assert.deepEqual(saved.patients[0].vals.tests.flu, expected);
+    assert.deepEqual((await office(page))[0].visit.vals.tests.flu, expected);
     assert.equal((await office(page)).length, 1);
     await page.reload(); await restore(page);
     const restored = patient(page, 0);

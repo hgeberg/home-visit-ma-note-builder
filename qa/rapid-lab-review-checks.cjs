@@ -35,6 +35,125 @@ async function checkpoint(page){
   });
 }
 
+const update = (page, id) => rapid(page, id).locator('.result-update');
+const stored = async page => page.evaluate(() => ({
+  patient:JSON.parse(localStorage.getItem('hvnb_current_app_draft')).patients[0],
+  office:JSON.parse(localStorage.getItem('hvnb_current_office') || '[]')
+}));
+
+async function copyRunning(page, ids, labs = ''){
+  for(const id of ids){
+    await selectedTest(page, id).check();
+    await result(page, id, 'running').click();
+  }
+  if(labs) await field(page, 'f_overnights').fill(labs);
+  await copy(page);
+  await field(page, 'sentBanner').waitFor({state:'visible'});
+}
+
+test('A result saves to the visit and completed Office entry immediately, even without copying', async page => {
+  await copyRunning(page, ['strep','flu'], 'Strep PCR');
+  const sent = (await stored(page)).patient.meta.sentText;
+  await page.locator('#view-office').click();
+  const card = page.locator('.office-patient');
+  await card.getByRole('checkbox').check();
+  await card.getByText('Edit saved entry').click();
+  await dialog(page).locator('textarea').fill('Strep PCR, UA');
+  await dialog(page).getByText('Save changes').click();
+  await page.locator('#view-patients').click();
+  await result(page, 'strep', 'Negative').click();
+  assert.equal(await dialog(page).count(), 0);
+  const {patient:visit, office} = await stored(page);
+  assert.equal(visit.vals.tests.strep.r, 'Negative');
+  assert.equal(visit.meta.sentText, sent);
+  assert.equal(visit.meta.sentAck, false);
+  assert.equal(office.length, 1);
+  assert.equal(office[0].completed, true);
+  assert.equal(office[0].overnights, 'Strep PCR, UA');
+  assert.equal(office[0].visit.vals.tests.strep.r, 'Negative');
+  assert.equal(office[0].visit.vals.tests.flu.r, 'running');
+  assert.equal(office[0].visit.meta.sentVals.tests.strep.r, 'running');
+  await page.reload();
+  await restoreShift(page);
+  await page.locator('#view-seen').click();
+  assert.match(await page.locator('#seenList').innerText(), /Rapid strep negative/);
+  await page.locator('#view-office').click();
+  assert.match(await card.innerText(), /Rapid strep: NEGATIVE/);
+  await page.locator('#view-patients').click();
+  assert.equal(await update(page,'strep').locator('input').inputValue(), 'Rapid strep: NEGATIVE');
+  assert.equal(await update(page,'flu').isVisible(), false);
+  await field(page, 'f_notes').fill('SYNTHETIC NOTE');
+  assert.match(await dialog(page).innerText(), /same patient/i);
+});
+
+test('Teams updates copy one test at a time, including corrected flu type, without changing the whole copy', async page => {
+  await copyRunning(page, ['flu','covid']);
+  const original = await page.evaluate(() => window.lastCopy);
+  await result(page, 'flu', 'Positive').click();
+  await result(page, 'flu', 'A').click();
+  await awareness(page, 'flu', 'Aware').click();
+  await result(page, 'flu', 'B').click();
+  await awareness(page, 'flu', 'Unaware').click();
+  await result(page, 'covid', 'Negative').click();
+  assert.equal(await dialog(page).count(), 0);
+  assert.equal(await page.evaluate(() => window.lastCopy), original);
+  await page.locator('#view-office').click();
+  assert.equal(await page.locator('.office-patient').count(), 0);
+  const results = await page.locator('[data-rapid-only]').innerText();
+  assert.match(results, /Rapid flu: POSITIVE \(B\)/);
+  assert.match(results, /Rapid COVID: NEGATIVE/);
+  await page.locator('[data-rapid-only] button').click();
+  for(const [id, line] of [['flu','Rapid flu: POSITIVE (B)'],['covid','Rapid COVID: NEGATIVE']]){
+    assert.equal(await update(page,id).locator('input').inputValue(), line);
+    await update(page,id).getByRole('button').click();
+    assert.equal(await page.evaluate(() => window.lastCopy), line);
+    assert.equal((await stored(page)).patient.meta.sentVals.tests[id].r, 'running');
+  }
+  await result(page, 'covid', 'running').click();
+  assert.equal(await update(page,'covid').isVisible(), false);
+  await selectedTest(page, 'flu').uncheck();
+  assert.equal(await update(page,'flu').isVisible(), false);
+  assert.equal(await dialog(page).count(), 0);
+});
+
+test('A blocked result copy leaves the line selected. Copying the full visit retires that update', async page => {
+  await copyRunning(page, ['strep'], 'Strep PCR');
+  await result(page,'strep','Negative').click();
+  await page.evaluate(() => {
+    window.write = navigator.clipboard.writeText;
+    navigator.clipboard.writeText = async () => { throw Error('Synthetic clipboard block'); };
+    document.execCommand = () => false;
+  });
+  const box = update(page,'strep');
+  await box.getByRole('button').click();
+  assert.equal(await box.locator('input').evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), 'Rapid strep: NEGATIVE');
+  assert.equal((await stored(page)).office[0].visit.vals.tests.strep.r, 'Negative');
+  await page.evaluate(() => { navigator.clipboard.writeText = window.write; });
+  await copy(page);
+  await box.waitFor({state:'hidden'});
+  assert.match(await page.evaluate(() => window.lastCopy), /SYNTHETIC RAPID LAB VISIT[\s\S]*Rapid strep: NEGATIVE/);
+});
+
+test('A failed Office read retries the result alone and leaves the copied note intact', async page => {
+  await copyRunning(page, ['covid'], '4plex');
+  await page.evaluate(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.getItem = function(key){
+      if(key === 'hvnb_current_office') throw Error('Synthetic read failure');
+      return get.call(this,key);
+    };
+  });
+  await result(page,'covid','Negative').click();
+  assert.equal(await page.locator('#officeSaveWarning').isVisible(), true);
+  await page.reload();
+  await restoreShift(page);
+  await page.locator('#retryOfficeSave').click();
+  const {office} = await stored(page);
+  assert.equal(office.length, 1);
+  assert.equal(office[0].visit.vals.tests.covid.r, 'Negative');
+  assert.equal(office[0].visit.meta.sentVals.tests.covid.r, 'running');
+});
+
 test('An unmarked or negative rapid strep warns until its matching lab is entered', async page => {
   await selectedTest(page, 'strep').check();
   assert.match(await warning(page, 'strep').innerText(), /no matching lab in Labs collected\/sent.*strep PCR or culture/i);
@@ -202,7 +321,7 @@ test('A non-blood lab name containing blood does not enable bloodwork prompts', 
         ? route.fulfill({body:html, contentType:'text/html; charset=utf-8'})
         : route.abort());
       await context.addInitScript(() => {
-        Object.defineProperty(navigator, 'clipboard', {value:{writeText:() => Promise.resolve()}});
+        Object.defineProperty(navigator, 'clipboard', {value:{writeText:async text => { window.lastCopy = text; }}});
       });
       const errors = [];
       context.on('page', page => page.on('pageerror', error => errors.push(error.message)));

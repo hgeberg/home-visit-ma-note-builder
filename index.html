@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.8.1">
+<meta name="note-builder-version" content="v9.9.0">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -120,14 +120,14 @@ dialog.sheet{border:1px solid var(--line);margin:auto;width:calc(100% - 24px);ma
 dialog.sheet::backdrop{background:var(--scrim)}
 .office-section h2{margin:0;font-size:21px}
 .office-patient .visit-head{grid-template-columns:minmax(0,1fr)}
-.office-patient .visit-name,.office-patient .visit-meta{min-width:0;overflow-wrap:anywhere}
+[data-rapid-only] .visit-name,.office-patient .visit-name,.office-patient .visit-meta{min-width:0;overflow-wrap:anywhere}
 .office-patient-name{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .office-patient.is-complete{border-color:var(--ok-line)}
 .office-group{margin-top:24px}
 .office-group-title{margin:0 0 10px;font-size:18px}
 .office-list-links{margin-top:12px}
 .office-completion{margin-top:12px}
-.overnight-tests{margin:4px 0 12px;font-weight:720;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.overnight-tests,.rapid-result{margin:4px 0 12px;font-weight:720;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .office-reference-list{margin:0;padding:0 16px 16px 38px;display:grid;gap:10px}
 .office-reference-list .small{margin-top:2px}
 .office-summary{margin:8px 0;color:var(--muted)}
@@ -313,6 +313,10 @@ textarea.inp{min-height:84px;resize:vertical}
 .testrow .res .chip{min-height:48px;min-width:100px;padding:10px 16px;font-size:15px}
 .testrow .sub .chip,.test-awareness .chip{min-height:44px;min-width:64px}
 .test-awareness{margin-top:10px}
+.result-update{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.result-update .flabel{flex-basis:100%;margin:0}
+.result-update .inp{flex:1 1 230px;min-width:0;font-weight:650}
+.result-update .btn{flex:1 0 auto;min-height:44px}
 .positive-flu-preference{display:grid;gap:10px;min-width:0;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
 .positive-flu-preference>p{margin:0}
 .positive-flu-preference>.field{min-width:0}
@@ -487,8 +491,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.8.1</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
-    <p class="sub">All visits save on this device in Patients Seen. Copy a message with labs collected/sent to also save it to Office.</p>
+    <p class="sub"><b>v9.9.0</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub">Visits save on this device in Patients Seen. Copy a message to save labs to Office. Rapid results then update automatically.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
   <div id="draftReadWarning" class="banner warn" role="alert" hidden>
@@ -1526,7 +1530,7 @@ function restoreMeta(value){
 function restorePendingOffice(list, linkCurrent = true){
   if(!Array.isArray(list)) return [];
   return list.filter(p => p && p.values && typeof p.values === 'object' && !Array.isArray(p.values))
-    .map(p => ({values:p.values, meta:linkCurrent && p.current === true ? M : restoreMeta(p.meta),
+    .map(p => ({values:p.values, ...(p.resultsOnly === true ? {resultsOnly:true} : {}), meta:linkCurrent && p.current === true ? M : restoreMeta(p.meta),
       ...(p.visit && typeof p.visit === 'object' && !Array.isArray(p.visit) ? {visit:p.visit} : {})}));
 }
 
@@ -2111,6 +2115,11 @@ function whenOK(w, ctx){
   return (Array.isArray(w) ? w : [w]).every(k => (k in ctx) ? !!ctx[k] : true);
 }
 
+function rapidLine(name, state){
+  const type = state.r === 'Positive' && state.s ? ' (' + state.s + ')' : '';
+  return name + ': ' + (state.r === 'running' ? 'running' : state.r.toUpperCase()) + type;
+}
+
 function buildOutput(vals, layout = L){
   // The message only ever holds what was entered. Anything missing goes into `issues`,
   // which the "Before you copy" sheet shows. Nothing like NOT MARKED is ever printed.
@@ -2205,7 +2214,7 @@ function buildOutput(vals, layout = L){
         if(it.kind === 'done'){ lines.push(it.n + ': Done'); continue; }
         if(!s.r){ need(it.n + ': result not marked', 'test:' + f.id + ':' + it.id); continue; }
         const needsType = s.r === 'Positive' && it.sub && it.sub.length;
-        lines.push(it.n + ': ' + (s.r === 'running' ? 'running' : s.r.toUpperCase()) + (needsType && s.s ? ' (' + s.s + ')' : ''));
+        lines.push(rapidLine(it.n, s));
         if(awareness?.underPositive && s.r === 'Positive'){
           if(canMarkTestAwareness(it, s) && awareness.opts.includes(s.aware)) lines.push('PATIENT ' + s.aware.toUpperCase());
           else if(awareness.req) need(awareness.label + ': not marked for ' + it.n, 'test:' + f.id + ':' + it.id);
@@ -2421,6 +2430,23 @@ function renderOfficePanel(){
     groups.push(group);
   }
   p.append(links, ...groups);
+  // Rapid-only visits use the same saved shift as Patients Seen. They do not
+  // create lab tasks, affect the completion counts, or resurrect removed cards.
+  const rapidOnly = h('section', {class:'office-group', data:{rapidOnly:''}});
+  for(const {visit} of page.seenVisits()){
+    if(!visit.meta?.sentAt || visit.meta.officeId || overnightText(visit.meta.sentVals || {})) continue;
+    const {results} = visitSummary(visit);
+    if(!results.length) continue;
+    const name = visit.vals.name || 'Name not entered';
+    rapidOnly.append(h('div', {class:'card pad'},
+      h('div', {class:'visit-name', text:name + (visit.vals.dob ? ' · ' + visit.vals.dob : '')}),
+      ...results.map(text => h('p', {class:'rapid-result', text})),
+      h('button', {type:'button', class:'btn small', text:'Open visit', onclick:() => page.openSeenVisit(visit.meta.visitId)})));
+  }
+  if(rapidOnly.childElementCount){
+    rapidOnly.prepend(h('h3', {class:'office-group-title', text:'Rapid results only'}));
+    p.append(rapidOnly);
+  }
   const reference = h('section', {class:'card', data:{officeReference:'true'}},
     h('h3', {class:'sec-title', text:'Office checklist — reference'}),
     h('p', {class:'small pad-x', text:'Use these reminders for the patients they apply to. This checklist is shared across the full list.'}));
@@ -2446,6 +2472,11 @@ function officeCard(o){
     details.append(h('p', {class:'small', text:'Labs collected/sent'}), h('p', {class:'overnight-tests', text:o.overnights}));
     if(o.bloodreason) details.append(h('p', {class:'small', text:'Reason for blood work'}), h('p', {class:'overnight-tests', text:o.bloodreason}));
   }else details.append(h('p', {class:'banner warn', text:'Lab details were not saved in this older entry.'}));
+  if(o.visit?.vals){
+    const {results} = visitSummary({...o.visit, layout:page.officeVisitLayout(o.visit)});
+    if(results.length) details.append(h('p', {class:'small', text:'Rapid results'}),
+      ...results.map(text => h('p', {class:'rapid-result', text})));
+  }
   const completed = h('input', {type:'checkbox', checked:o.completed, data:{officeCompleted:o.id}, onchange:() => setOfficeCompleted(o.id, completed.checked)});
   details.append(h('label', {class:'checkrow office-completion' + (o.completed ? ' done' : '')}, completed, h('span', {text:'Completed'})));
   card.append(details);
@@ -2772,7 +2803,7 @@ function editStartTime(field, item){
     }, on:() => {
       if(V[field]?.[item.id] !== state || state.r !== 'running') return;
       state.startedAt = Date.parse(input.value);
-      refresh({user:true});
+      refresh({user:true, rapid:true});
     }},{label:'Cancel'}]});
 }
 function testsField(f){
@@ -2783,7 +2814,7 @@ function testsField(f){
     cb.addEventListener('change', () => {
       const tv = V[f.id] = Object.assign({}, V[f.id]);
       if(cb.checked) tv[it.id] = { on:true }; else delete tv[it.id];
-      refresh({user:true, field:cid});
+      refresh({user:true, field:cid, rapid:it.kind === 'posneg'});
     });
     const row = h('div', {class:'testrow', data:{fid:f.id, item:it.id, testName:it.n}});
     row.append(h('label', {class:'thead', for:cid}, cb, h('span', {text:it.n}),
@@ -2802,7 +2833,7 @@ function testsField(f){
           else { s.r = r; if(r !== 'Positive') delete s.s; }
           if(s.r === 'running') s.startedAt = Date.now();
           else delete s.startedAt;
-          refresh({user:true, field:id});
+          refresh({user:true, field:id, rapid:true});
         }}));
       }
       row.append(res);
@@ -2817,11 +2848,16 @@ function testsField(f){
             const s = tv[it.id] = Object.assign({ on:true }, tv[it.id]);
             delete s.aware;
             if(s.s === sv) delete s.s; else s.s = sv;
-            refresh({user:true, field:id});
+            refresh({user:true, field:id, rapid:true});
           }}));
         });
         row.append(sub);
       }
+      const resultBox = h('input', {type:'text', readonly:true, class:'inp', id:'update_' + cid, autocomplete:'off'});
+      resultBox.addEventListener('click', () => resultBox.select());
+      row.append(h('div', {class:'result-update', hidden:true},
+        h('label', {class:'flabel', for:'update_' + cid, text:'Teams update · ' + it.n}),
+        resultBox, h('button', {type:'button', class:'btn primary', text:'Copy result', onclick:() => copyResult(resultBox)})));
       row.append(h('div', {class:'test-awareness', hidden:true}));
       if(rapidLabGroup(it) === 'flu') row.append(h('div', {class:'positive-flu-preference', hidden:true},
         h('p', {class:'small', text:'Ask which flu medication the patient prefers. Treatment decisions remain with the clinician.'})));
@@ -2854,7 +2890,7 @@ function renderTestAwareness(row, state, visible){
         const test = V[row.dataset.fid]?.[row.dataset.item];
         if(!test || test.r !== 'Positive') return;
         if(test.aware === opt) delete test.aware; else test.aware = opt;
-        refresh({user:true, field:id});
+        refresh({user:true, field:id, rapid:true});
       }}));
     });
     area.append(h('div', {class:'flabel', text:field.label}), group);
@@ -2972,6 +3008,16 @@ function refresh(opts){
       sub.hidden = !(on && s.r === 'Positive');
       sub.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-checked', s.s === b.dataset.s ? 'true' : 'false'));
     }
+    const update = row.querySelector('.result-update');
+    if(update){
+      const sent = M.sentVals?.[row.dataset.fid]?.[row.dataset.item];
+      update.hidden = !(sent?.on && sent.r === 'running' && on && ['Positive','Negative'].includes(s.r));
+      const box = update.querySelector('input'), line = update.hidden ? '' : rapidLine(row.dataset.testName, s);
+      if(box.value !== line){
+        box.value = line;
+        update.querySelector('button').textContent = 'Copy result';
+      }
+    }
     renderTestAwareness(row, s, on && s.r === 'Positive' && (!sub || !!s.s));
     const warning = row.querySelector('[data-rapid-lab-warning]');
     if(warning){
@@ -3004,9 +3050,16 @@ function refresh(opts){
   const beforeFields = M.recentFields;
   if(opts.field) rememberField(opts.field);
   page.updateTitles();
+  if(opts.rapid){
+    // Result edits are routine. Leave the guard armed for the next unrelated edit.
+    if(M.sentAt && page.canUpdateVisit()) saveRapidOffice(V, M);
+    saveDraft();
+    return;
+  }
   saveDraftSoon();
 
-  if(opts.user && M.sentAt && !M.sentAck && !sheetOpen && res.text !== M.sentText) sentGuard(beforeEdit, beforeFields);
+  if(opts.user && M.sentAt && !M.sentAck && !sheetOpen && res.text !== M.sentText
+    && res.text !== buildOutput(beforeEdit).text) sentGuard(beforeEdit, beforeFields);
 }
 
 function autoSize(el){
@@ -3061,8 +3114,9 @@ function renderSent(text){
   }
   const changed = text !== M.sentText;
   b.className = 'banner ' + (changed ? 'warn' : 'ok');
-  b.textContent = changed
-    ? 'Copied at ' + fmtTime(M.sentAt) + ', but you changed it since. Copy it again before you post.'
+  b.textContent = changed && $('.result-update:not([hidden])')
+    ? 'Full message copied at ' + fmtTime(M.sentAt) + '. Use Copy result under each test for a Teams update, or copy the full message again.'
+    : changed ? 'Copied at ' + fmtTime(M.sentAt) + ', but you changed it since. Copy it again before you post.'
     : 'Copied at ' + fmtTime(M.sentAt) + '. Use Add another patient below for the next person.';
   const details = $('#changeDetails');
   if(changed && details.hidden){
@@ -3091,13 +3145,14 @@ function renderSent(text){
 function renderSaveState(text = buildOutput(V).text){
   const el = $('#saveState');
   let copied = M.sentAt ? 'Message copied at ' + fmtTime(M.sentAt) : 'Message not copied';
-  if(M.sentAt && text !== M.sentText) copied += ' · Changes not copied';
+  if(M.sentAt && text !== M.sentText) copied += $('.result-update:not([hidden])') ? ' · Full message changed' : ' · Changes not copied';
   const pending = !officeWritable || pendingOfficeSync.some(p => p.meta === M);
   let saved = 'Office saves when you copy';
   if(M.sentAt){
     if(pending) saved = 'Office save pending — retry save';
     else if(M.officeId && office.some(o => o.id === M.officeId)) saved = 'Office saved';
     else if(overnightText(M.sentVals || {})) saved = 'Office entry removed';
+    else if($('.result-update:not([hidden])')) saved = 'Rapid results in Office';
     else saved = 'No labs to save';
   }
   el.textContent = copied + ' · ' + saved;
@@ -3112,6 +3167,7 @@ function renderCopyButton(text = buildOutput(V).text){
   const button = $('#copyBtn');
   if(!button) return;
   const busy = page.copyInProgress();
+  $$('.result-update button').forEach(b => { b.disabled = busy; });
   const copied = !!M.sentAt && text === M.sentText, changed = !!M.sentAt && !copied;
   const label = busy ? 'Copy in progress…' : copied ? 'Copied at ' + fmtTime(M.sentAt) : changed ? 'Copy again (changed)' : 'Copy message';
   button.disabled = busy;
@@ -3202,16 +3258,19 @@ function visitProgress(){
 function visitSummary(visit){
   const vals = visit?.vals && typeof visit.vals === 'object' ? visit.vals : {};
   const layout = visit?.layout && Array.isArray(visit.layout.sections) ? visit.layout : L;
-  const positives = [];
+  const positives = [], negatives = [], results = [];
   for(const sec of secsOf('visit', layout)) for(const f of sec.fields){
     if(f.type !== 'tests') continue;
     for(const it of f.items || []){
       const state = vals[f.id]?.[it.id];
-      if(it.kind === 'posneg' && state?.on && state.r === 'Positive') positives.push(it.n + (state.s ? ' ' + state.s : '') + ' positive');
+      if(it.kind !== 'posneg' || !state?.on || !['Positive','Negative'].includes(state.r)) continue;
+      if(state.r === 'Positive') positives.push(it.n + (state.s ? ' ' + state.s : '') + ' positive');
+      else negatives.push(it.n + ' negative');
+      results.push(rapidLine(it.n, state));
     }
   }
   const labs = String(vals.overnights || '').trim().replace(/\s*\n+\s*/g, '; ');
-  return {age:ageText(ageFromDob(String(vals.dob || ''))), positives, labs:/^none$/i.test(labs) ? '' : labs};
+  return {age:ageText(ageFromDob(String(vals.dob || ''))), positives, negatives, results, labs:/^none$/i.test(labs) ? '' : labs};
 }
 // Everything entered for one visit, for the shift PDF. It reads the visit with its own form and the
 // Teams message's rules, so the answer to a question that no longer applies is never printed.
@@ -3717,6 +3776,33 @@ function doCopy(text, byHand = false){
   fail();
 }
 
+// Copy only the displayed line. A result copy must never mark a full message as copied.
+async function copyResult(box){
+  const text = box.value;
+  if(!text || !page.canUpdateVisit()) return;
+  const request = page.beginCopy(root);
+  if(!request) return;
+  const current = () => page.isCopyCurrent(request) && box.isConnected && box.value === text && page.isCurrentShift();
+  try{
+    try{ await navigator.clipboard.writeText(text); }
+    catch(e){
+      if(!current()) return;
+      if(!legacyCopy(text)){
+        box.focus({preventScroll:true});
+        box.select();
+        flash('Result selected. Use Copy to copy it by hand.', 'warn');
+        return;
+      }
+    }
+    if(current()){
+      const button = box.parentElement.querySelector('button');
+      button.textContent = '✓ Copied';
+      setTimeout(() => { button.textContent = 'Copy result'; }, 1800);
+      flash('Copied ' + text);
+    }
+  }finally{ page.finishCopy(request); }
+}
+
 function legacyCopy(text){
   const ta = h('textarea', {readonly:true, 'aria-hidden':'true'});
   ta.value = text;
@@ -3752,6 +3838,9 @@ function afterCopy(text, copiedValues = V, copiedMeta = M){
   M.sentVals = JSON.parse(JSON.stringify(copiedValues));
   M.sentAck = false;
   const msg = saveCopiedOffice(copiedValues, copiedMeta);
+  // A result can arrive while the browser is still granting clipboard access.
+  if(secsOf('visit').some(sec => sec.fields.some(f => f.type === 'tests' &&
+      JSON.stringify(copiedValues[f.id]) !== JSON.stringify(V[f.id])))) saveRapidOffice(V, M);
   saveDraft();
   refresh();
   flash(officeWritable ? msg : 'Copied, but the office list could not be saved in this browser', officeWritable ? '' : 'bad');
@@ -3759,6 +3848,43 @@ function afterCopy(text, copiedValues = V, copiedMeta = M){
 
 function copiedVisitSnapshot(vals, meta){
   return clone({version:1, vals, meta, layout:L, tab, collapsed, preservedAnswers, houseId:root.dataset.houseId});
+}
+
+// Update only the rapid tests on the matching visit. Keep Office edits, lab orders,
+// completion and the original Teams copy intact, including on a storage retry.
+function saveRapidOffice(vals, meta){
+  const pending = pendingOfficeSync.find(p => p.meta === meta);
+  if(!pending && !meta.officeId && !overnightText(meta.sentVals || {})) return;
+  const patch = target => {
+    for(const sec of secsOf('visit')) for(const field of sec.fields){
+      if(field.type !== 'tests') continue;
+      for(const item of field.items || []){
+        if(item.kind !== 'posneg') continue;
+        const state = vals[field.id]?.[item.id];
+        if(state?.on) (target[field.id] ||= {})[item.id] = clone(state);
+        else if(target[field.id]) delete target[field.id][item.id];
+      }
+    }
+    // A changed result can invalidate a previous lab confirmation.
+    for(const id of ['strep_lab_requested','viral_lab_requested']){
+      if(!vals[id]) delete target[id];
+    }
+  };
+  if(pending && !pending.resultsOnly){
+    patch(pending.values);
+    return;
+  }
+  if(!loadOffice()){
+    if(pending) pending.values = clone(vals);
+    else pendingOfficeSync.push({values:clone(vals), meta, resultsOnly:true});
+    page.officeChanged(root, office);
+    return;
+  }
+  if(pending) pendingOfficeSync = pendingOfficeSync.filter(p => p !== pending);
+  mutateOffice(() => {
+    const entry = office.find(o => o.visit?.meta?.visitId === meta.visitId);
+    if(entry?.visit.vals) patch(entry.visit.vals);
+  }, true);
 }
 
 function saveCopiedOffice(copiedValues, copiedMeta, savedVisit = copiedVisitSnapshot(copiedValues, copiedMeta)){
@@ -3975,7 +4101,7 @@ function clearVisit(msg){
       const pending = pendingOfficeSync.filter(p => p.meta === savedMeta);
       pendingOfficeSync = pendingOfficeSync.filter(p => p.meta !== savedMeta);
       page.addPatient(root, {vals:savedValues, meta:savedMeta, preservedAnswers:savedAnswers,
-        pendingOfficeSync:pending.map(p => ({values:p.values, meta:p.meta, current:true, ...(p.visit ? {visit:p.visit} : {})}))});
+        pendingOfficeSync:pending.map(p => ({...p, current:true}))});
     }else{
       V = savedValues; M = savedMeta; preservedAnswers = savedAnswers;
       setCollapsed(false); renderAll(); saveDraft();
@@ -4148,7 +4274,7 @@ start();
 return {
   root,
   serialize:() => ({id:root.id, vals:V, meta:M, tab, collapsed, preservedAnswers, ...(editedAt ? {editedAt} : {}),
-    ...(pendingOfficeSync.length ? {pendingOfficeSync:pendingOfficeSync.map(p => ({values:p.values, meta:p.meta, current:p.meta === M, ...(p.visit ? {visit:p.visit} : {})}))} : {})}),
+    ...(pendingOfficeSync.length ? {pendingOfficeSync:pendingOfficeSync.map(p => ({...p, current:p.meta === M}))} : {})}),
   hasContent:() => hasContent(V) || preservedAnswers.length > 0,
   collapse:setCollapsed,
   name:() => String(V.name || '').trim(),
@@ -4218,7 +4344,10 @@ return {
   renderOffice:renderOfficePanel,
   retryOffice:() => { saveOffice(); if(lifecycle.signal.aborted) return; renderOfficePanel(); updateBadges(); page.officeChanged(root, office); },
   retryPendingOffice:() => {
-    for(const pending of pendingOfficeSync.slice()) saveCopiedOffice(pending.values, pending.meta, pending.visit);
+    for(const pending of pendingOfficeSync.slice()){
+      if(pending.resultsOnly) saveRapidOffice(pending.values, pending.meta);
+      else saveCopiedOffice(pending.values, pending.meta, pending.visit);
+    }
     saveDraft();
   },
   getLayout:() => L,
@@ -4715,7 +4844,7 @@ function createPatientPage(){
         main.append(progressNode('p', [visit.vals.dob ? 'DOB ' + visit.vals.dob : 'DOB not entered', summary.age, row.house, row.time].filter(Boolean).join(' · '), 'small seen-meta'));
         const message = {'not-copied':['Not copied', 'warn'], changed:['Changes not copied', 'warn'], copied:['Copied', 'ok']}[row.message];
         const officeTag = {pending:['Office save pending', 'warn'], incomplete:['Office: Incomplete', 'warn'], completed:['Office: Completed', 'ok']}[row.office];
-        const tagList = [message, ...summary.positives.map(text => [text, 'pos']), ...row.running.map(text => [text, 'warn']),
+        const tagList = [message, ...summary.positives.map(text => [text, 'pos']), ...(summary.negatives || []).map(text => [text, '']), ...row.running.map(text => [text, 'warn']),
           summary.labs ? ['Labs: ' + summary.labs, ''] : null, officeTag].filter(Boolean);
         if(tagList.length){
           const tags = document.createElement('div'); tags.className = 'progress-labels seen-tags';

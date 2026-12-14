@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.8.1.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.0.
 
 The highlighted patient in the house list follows the form in view. Check the name and DOB above Form and Checklist and the name on the Copy button. Tap Sections to jump to a part of the form. Open Sections again to return to the field you left.
 
@@ -39,6 +39,10 @@ Labs collected/sent replaces the public "Overnights" wording, with UA, stool cul
 Urine collection distinguishes suspected UTI from urine accompanying bloodwork. Suspected UTI shows an optional patient checklist for the dipstick, posted photo, UA, UC, labeled cup, and culture tube. Existing saved forms gain these fields and updated labels while retaining entered answers, custom fields, checked items, stored lab orders, and running rapid-test results.
 
 Rapid strep, flu, and COVID each offer a `running` result alongside Positive and Negative. Select it when copying the visit before the test finishes; the message includes, for example, `Rapid flu: running`. It saves with the visit and can be replaced by the final result later. Running tests do not require a flu type or positive-result awareness.
+
+After copying a visit with a running rapid test, select Positive or Negative to see a Teams update below that test. Copy result copies just that line, such as `Rapid flu: POSITIVE (B)`. Each test has its own box. Changing the result or flu type updates the line. Copying the full visit again clears the boxes for tests included with final results.
+
+Rapid test edits save immediately in Patients Seen and Office without a second copy or a same-patient prompt. The original full-message copy stays available for comparison. Visits with labs show results on the existing Office card and keep any Office edits and completion status. Copied visits without labs show their results under Rapid results only in Office and do not count as lab tasks.
 
 Selecting `running` starts a separate elapsed timer for that patient and test. Edit start time accepts the local date and time. A timer resumes after reopening the visit and stops when you replace or clear the running result. Older running tests show Start time unknown until you enter one. The clock does not change the Teams message or determine when to interpret a result.
 
