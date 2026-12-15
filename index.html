@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.9.1">
+<meta name="note-builder-version" content="v9.9.2">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -127,6 +127,7 @@ dialog.sheet::backdrop{background:var(--scrim)}
 .office-group-title{margin:0 0 10px;font-size:18px}
 .office-list-links{margin-top:12px}
 .office-completion{margin-top:12px}
+.office-completion + .small{margin-top:16px}
 .overnight-tests,.rapid-result{margin:4px 0 12px;font-weight:720;font-size:16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .office-reference-list{margin:0;padding:0 16px 16px 38px;display:grid;gap:10px}
 .office-reference-list .small{margin-top:2px}
@@ -491,7 +492,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.9.1</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.9.2</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">Visits save on this device in Patients Seen. Copy a message to save labs to Office. Rapid results then update automatically.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -2480,13 +2481,13 @@ function officeCard(o){
     details.append(h('p', {class:'small', text:'Labs collected/sent'}), h('p', {class:'overnight-tests', text:o.overnights}));
     if(o.bloodreason) details.append(h('p', {class:'small', text:'Reason for blood work'}), h('p', {class:'overnight-tests', text:o.bloodreason}));
   }else details.append(h('p', {class:'banner warn', text:'Lab details were not saved in this older entry.'}));
+  const completed = h('input', {type:'checkbox', checked:o.completed, data:{officeCompleted:o.id}, onchange:() => setOfficeCompleted(o.id, completed.checked)});
+  details.append(h('label', {class:'checkrow office-completion' + (o.completed ? ' done' : '')}, completed, h('span', {text:'Completed'})));
   if(o.visit?.vals){
     const {results} = visitSummary({...o.visit, layout:page.officeVisitLayout(o.visit)});
     if(results.length) details.append(h('p', {class:'small', text:'Rapid results'}),
       ...results.map(text => h('p', {class:'rapid-result', text})));
   }
-  const completed = h('input', {type:'checkbox', checked:o.completed, data:{officeCompleted:o.id}, onchange:() => setOfficeCompleted(o.id, completed.checked)});
-  details.append(h('label', {class:'checkrow office-completion' + (o.completed ? ' done' : '')}, completed, h('span', {text:'Completed'})));
   card.append(details);
   card.append(h('div', {class:'row pad'},
     h('button', {type:'button', class:'btn small', text:'Edit saved entry', onclick:() => editOfficeVisit(o)}),

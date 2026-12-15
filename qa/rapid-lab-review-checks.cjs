@@ -79,6 +79,9 @@ test('A result saves to the visit and completed Office entry immediately, even w
   assert.match(await page.locator('#seenList').innerText(), /Rapid strep negative/);
   await page.locator('#view-office').click();
   assert.match(await card.innerText(), /Rapid strep: NEGATIVE/);
+  assert.deepEqual(await card.locator('.overnight-tests, .office-completion, .rapid-result').allInnerTexts(),
+    ['Strep PCR, UA', 'Completed', 'Rapid strep: NEGATIVE']);
+  assert.equal(await card.getByRole('checkbox').isChecked(), true);
   await page.locator('#view-patients').click();
   assert.equal(await update(page).locator('textarea').inputValue(), 'SYNTHETIC RAPID LAB VISIT\nRapid strep: NEGATIVE');
   assert.equal(await update(page).count(), 1);

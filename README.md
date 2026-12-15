@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.1.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.2.
 
 The highlighted patient in the house list follows the form in view. Check the name and DOB above Form and Checklist and the name on the Copy button. Tap Sections to jump to a part of the form. Open Sections again to return to the field you left.
 

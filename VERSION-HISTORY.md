@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.2 (December 15, 2026)
+
+In Office, the Completed checkbox sits below the send-out lab details and above the rapid results.
+
 ## v9.9.1 (December 14, 2026)
 
 Copy results combines the finished rapid tests in one Teams update per visit, with the patient's name alone on the first line. Results still save immediately.
