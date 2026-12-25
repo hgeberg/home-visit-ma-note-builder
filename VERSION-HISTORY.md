@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.3 (December 25, 2026)
+
+A positive rapid COVID no longer asks you to confirm that the clinician requested a 4plex or RPP, since the panel still checks for flu and RSV. A COVID PCR sent with a positive rapid COVID still asks, and a positive rapid flu still asks about a 4plex or RPP as before.
+
 ## v9.9.2 (December 15, 2026)
 
 In Office, the Completed checkbox sits below the send-out lab details and above the rapid results.

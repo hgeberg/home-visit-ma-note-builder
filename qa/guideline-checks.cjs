@@ -381,7 +381,7 @@ test('A positive rapid strep with a strep lab warns until the clinician request 
   assert.equal(await field(page, 'f_overnights').inputValue(), 'Strep throat PCR');
 });
 
-for(const id of ['flu', 'covid']) {
+for(const id of ['flu']) {
   test('A positive rapid ' + id + ' warns for 4plex/RPP while running and negative results do not', async page => {
     await seed(page);
     await selectTest(page, id, 'running');await field(page, 'f_overnights').fill('4plex');
@@ -399,6 +399,33 @@ for(const id of ['flu', 'covid']) {
     assert.equal(await field(page, 'f_overnights').inputValue(), 'RPP');assert.doesNotMatch(copied, /specifically requested/);
   });
 }
+
+test('A positive rapid COVID does not question a 4plex or RPP, but still questions a COVID PCR', async page => {
+  await seed(page);
+  await selectTest(page, 'covid', 'running');await field(page, 'f_overnights').fill('4plex');
+  assert.match(await output(page), /Rapid COVID: running/);
+  await testRow(page, 'covid').getByRole('radio', {name:'Positive', exact:true}).click();
+  await choice(page, 'aware', 'Aware').click();
+  assert.equal(await field(page, 'f_viral_lab_requested').isVisible(), false);
+  assert.equal(await patient(page).locator('[data-field="viral_lab_note"]').isVisible(), false);
+  await field(page, 'f_overnights').fill('RPP');
+  assert.equal(await field(page, 'f_viral_lab_requested').isVisible(), false);
+  await field(page, 'f_overnights').fill('COVID PCR');
+  assert.equal(await field(page, 'f_viral_lab_requested').isVisible(), true);
+  const warning = await inspectCopy(page);assert.match(warning, /clinician/i);await goBack(page);
+  await field(page, 'f_overnights').fill('4plex');
+  assert.equal(await field(page, 'f_viral_lab_requested').isVisible(), false);
+  const copied = await copy(page);
+  assert.match(copied, /Rapid COVID: POSITIVE/);assert.match(copied, /Labs collected\/sent: 4plex/);
+});
+
+test('A positive rapid flu still questions a 4plex when rapid COVID is also positive', async page => {
+  await seed(page);
+  await selectTest(page, 'covid', 'Positive');await field(page, 'f_overnights').fill('4plex');
+  assert.equal(await field(page, 'f_viral_lab_requested').isVisible(), false);
+  await selectTest(page, 'flu', 'Positive');await testRow(page, 'flu').getByRole('radio', {name:'A', exact:true}).click();
+  assert.equal(await field(page, 'f_viral_lab_requested').isVisible(), true);
+});
 
 test('Lab choices and nearby explanations use the new terminology without changing entered orders', async page => {
   await seed(page);
