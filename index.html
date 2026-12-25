@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.9.2">
+<meta name="note-builder-version" content="v9.9.3">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -492,7 +492,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.9.2</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.9.3</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">Visits save on this device in Patients Seen. Copy a message to save labs to Office. Rapid results then update automatically.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -1950,13 +1950,15 @@ function context(vals, layout = L){
     covid:[...viralPanels, ...viralPCRs.filter(item => /\b(?:covid|sars-cov-2)\b/.test(item))]
   };
   const genericViralPCRs = viralPCRs.filter(item => !/\b(?:flu|influenza|covid|sars-cov-2)\b/.test(item));
+  // A positive rapid COVID does not question a 4plex or RPP: the panel still checks flu and RSV.
+  const conflictingLabs = {flu:matchingLabs.flu, covid:matchingLabs.covid.filter(item => !viralPanels.includes(item))};
   const positive = ticked.filter(({item, state}) => item.kind !== 'done' && state.r === 'Positive');
   const strepLabScope = labRequestScope(strepLabs, positive.filter(test => rapidLabGroup(test.item) === 'strep'));
   const positiveViral = positive.filter(({item}) => {
     const group = rapidLabGroup(item);
-    return (group === 'flu' || group === 'covid') && (matchingLabs[group].length || genericViralPCRs.length);
+    return (group === 'flu' || group === 'covid') && (conflictingLabs[group].length || genericViralPCRs.length);
   });
-  const viralOrders = positiveViral.flatMap(({item}) => matchingLabs[rapidLabGroup(item)]);
+  const viralOrders = positiveViral.flatMap(({item}) => conflictingLabs[rapidLabGroup(item)]);
   const viralLabScope = labRequestScope([...viralOrders, ...genericViralPCRs], positiveViral);
   const rapidLabWarnings = {};
   if(layout.njGuidelinesVersion === 1) for(const {field, item, state} of ticked){
