@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.4.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.5.
 
 A birthday reminder pops up for eight seconds when the patient’s complete DOB matches today’s month and day on this device. Tap × to dismiss it sooner. It appears once per visit while the page is open, uses only the patient’s DOB, and stays out of the note and shift PDF.
 
@@ -24,7 +24,7 @@ When a house has multiple patients, Delete patient at the top of a patient’s f
 
 When a house has multiple patients, use the sticky list of names to jump to the last field you filled for each patient. On smaller screens, the names appear in a scrollable row. If a patient has no field to return to, the shortcut opens the top of their Form. The shortcuts remember your place when you restore a saved shift on the same device.
 
-The Tests section and Copy review flag a matching lab alongside a positive rapid, and a checked negative or unmarked rapid without a matching lab. Strep matches PCR or culture. Flu and COVID can match 4plex or RPP. Running tests appear in Patients Seen and the Clear shift review. Clinician request confirmations apply to the selected lab order, and patient awareness is recorded for each positive result.
+The Tests section and Copy review flag a matching lab alongside a positive rapid, and a checked negative or unmarked rapid without a matching lab. Strep matches PCR or culture. Flu and COVID can match 4plex or RPP. A positive rapid flu result turns off the missing COVID lab reminder for that visit. A blank COVID result still needs to be marked. Running tests appear in Patients Seen and the Clear shift review. Clinician request confirmations apply to the selected lab order, and patient awareness is recorded for each positive result.
 
 Copy by hand goes through the same review as Copy message. Choose I copied it in the manual dialog to record the copy and save any labs to Office. The review catches malformed vital entries and invalid patient dates of birth.
 
