@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const {chromium, launchOptions} = require('./browser.cjs');
-const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse, newHouseButton} = require('./form-fixtures.cjs');
+const {defaultLayout, installSavedLayout, acknowledgeCopyWarning, pressNewHouse, newHouseButton, restoreShift} = require('./form-fixtures.cjs');
 
 const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const url = 'https://ease-of-use-audit.test/app/';
@@ -225,6 +225,57 @@ test('A form saved on the device before v9.7.3 loses the Posted the message tick
   await field(page, 'tab-check').click();
   assert.equal(await field(page, 'f_k_posted').count(), 0, 'Not in Checklist');
   assert.equal(await field(page, 'f_k_tagadd').isVisible(), true);
+});
+
+test('Only a valid patient birthday triggers the reminder, without changing focus or the note', async page => {
+  await page.clock.setFixedTime(new Date(2028, 1, 29, 12));
+  const dob = field(page, 'f_dob'), notice = page.locator('#birthdayNotice');
+  const painted = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+  await field(page, 'f_polholder').fill('02292000');
+  for(const value of ['02282000', '02292001', '02292032', '022920']){
+    await dob.fill(value);
+    await painted();
+    assert.equal(await notice.isVisible(), false, value);
+  }
+  await dob.fill('02292004');
+  await notice.waitFor({state:'visible'});
+  assert.match(await notice.innerText(), /turns 24 today/);
+  assert.equal(await focusedLocalId(page), 'f_dob');
+  assert.doesNotMatch(await preview(page), /birthday|turns 24|🎂/i);
+  await page.locator('#dismissBirthday').click();
+  await field(page, 'f_name').fill('SYNTHETIC BIRTHDAY');
+  await dob.focus();
+  await painted();
+  assert.equal(await notice.isVisible(), false, 'Editing the visit does not repeat a dismissed reminder');
+}, {viewport:{width:375, height:812}});
+
+test('Two-digit birthdays wait for commit, follow the current patient and disappear on correction', async page => {
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 12));
+  const notice = page.locator('#birthdayNotice');
+  await field(page, 'f_dob').fill('122885');
+  await field(page, 'f_dob').press('Enter');
+  await notice.waitFor({state:'visible'});
+  assert.match(await notice.innerText(), /turns 41 today/);
+  await page.locator('#appendPatient').click();
+  await notice.waitFor({state:'hidden'});
+  await field(page, 'f_dob', 1).fill('12282025');
+  await notice.waitFor({state:'visible'});
+  assert.match(await notice.innerText(), /turns 1 today/);
+  await field(page, 'f_dob', 1).fill('12272025');
+  await notice.waitFor({state:'hidden'});
+});
+
+test('Reopening a saved birthday visit shows the reminder, which closes on its own', async page => {
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 12));
+  const notice = page.locator('#birthdayNotice');
+  await field(page, 'f_name').fill('SYNTHETIC REOPEN');
+  await field(page, 'f_dob').fill('12282000');
+  await notice.waitFor({state:'visible'});
+  await page.reload();
+  await restoreShift(page);
+  await notice.waitFor({state:'visible'});
+  assert.match(await notice.innerText(), /turns 26 today/);
+  await notice.waitFor({state:'hidden', timeout:12000});
 });
 
 test('Date boxes take a two-digit year once the box is left: 24 is 2024, and a year still to come is in the 1900s', async page => {

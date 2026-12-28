@@ -34,7 +34,7 @@ try {
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta name="note-builder-app" content="shell">
-<meta name="note-builder-version" content="v9.9.3">
+<meta name="note-builder-version" content="v9.9.4">
 <style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>Home Visit MA Note Builder</title>
 <style>
@@ -201,6 +201,15 @@ dialog.sheet::backdrop{background:var(--scrim)}
     overflow:auto;overscroll-behavior-y:contain;
   }
   .house-patient-nav .btn{max-width:none;text-align:start;white-space:normal;overflow-wrap:anywhere}
+}
+.birthday-notice{position:fixed;z-index:61;top:calc(var(--message-viewport-top,0px) + env(safe-area-inset-top,0px) + 10px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-radius:16px;background:var(--card);color:var(--ink);border:1px solid var(--accent);box-shadow:var(--shadow)}
+.birthday-notice [aria-hidden]{font-size:26px}
+.birthday-notice strong{color:var(--accent-text);display:block;font-size:16px}
+.birthday-notice [role="status"]{font-size:14px;line-height:1.4}
+.birthday-notice .btn{font-size:21px;width:44px;min-height:44px;padding:0}
+@media(prefers-reduced-motion:no-preference){
+  .birthday-notice{animation:birthday-in .18s ease-out}
+  @keyframes birthday-in{from{opacity:0;transform:translate(-50%,-8px)}}
 }
 .undo-notice{position:fixed;z-index:60;bottom:12px;left:50%;transform:translateX(-50%);width:min(728px,calc(100% - 24px));box-shadow:var(--shadow);display:flex;align-items:center;gap:10px}
 .undo-notice span{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -492,7 +501,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
 <main class="app">
   <header class="top"><div>
     <h1>Home Visit MA Note Builder</h1>
-    <p class="sub"><b>v9.9.3</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
+    <p class="sub"><b>v9.9.4</b> · <span class="offline-status"><span id="offlineStatus" role="status">Preparing offline access…</span><button type="button" class="btn small" id="retryOffline" hidden>Retry offline setup</button></span></p>
     <p class="sub">Visits save on this device in Patients Seen. Copy a message to save labs to Office. Rapid results then update automatically.</p>
   </div><button type="button" class="btn theme-toggle" id="themeToggle" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.2A8.8 8.8 0 0 1 10.8 3.4a9 9 0 1 0 9.8 9.8Z"/></svg><span>Dark mode</span></button></header>
   <div id="storageSetupWarning" class="banner warn" role="alert" hidden><p>Saved information could not be moved to this version’s separate storage. Your previous data is unchanged. Retry to open the app.</p><button type="button" class="btn" id="retryStorageSetup">Retry storage setup</button></div>
@@ -584,6 +593,11 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-align:c
       <p class="small pad"><a href="https://premier-printing-pin-trial.hgeberg.chatgpt.site/admin" target="_blank" rel="noopener">Manage printing PIN (owner only)</a></p>
     </details>
   </section>
+  <div class="birthday-notice" id="birthdayNotice" hidden>
+    <span aria-hidden="true">🎂</span>
+    <div role="status" aria-atomic="true"><strong>Birthday today!</strong><span id="birthdayText"></span></div>
+    <button class="btn" id="dismissBirthday" type="button" aria-label="Dismiss birthday reminder">×</button>
+  </div>
   <div id="undoNotice" class="banner info undo-notice" hidden><span id="undoText" role="status"></span><button id="undoAction" class="btn" type="button">Undo</button><button id="dismissUndo" class="btn small" type="button" aria-label="Dismiss Undo">Dismiss</button></div>
 </main>
 <div id="dialogHosts"></div>
@@ -718,6 +732,36 @@ const messageViewport = window.visualViewport;
 const housePatientNav = document.querySelector('#housePatientNav');
 const widePatientSidebar = window.matchMedia('(min-width:1100px)');
 const fixedVisitControls = document.querySelectorAll('#phoneHouseAction, #undoNotice');
+// Keep the reminder out of saved data and copies. Only the patient in view can trigger it.
+const birthDates = new WeakMap(), birthdaysShown = new Set();
+const birthdayNotice = document.querySelector('#birthdayNotice');
+let birthdayTimer, displayedBirthday;
+function dismissBirthday(){
+  clearTimeout(birthdayTimer);
+  birthdayNotice.hidden = true;
+  displayedBirthday = null;
+}
+document.querySelector('#dismissBirthday').addEventListener('click', dismissBirthday);
+function checkBirthday(root){
+  const birth = birthDates.get(root);
+  const today = new Date();
+  if(!birth || root.classList.contains('is-collapsed') || birth.month !== today.getMonth()+1 || birth.day !== today.getDate()){
+    if(displayedBirthday) dismissBirthday();
+    return;
+  }
+  const key = birth.visitId + '/' + today.getFullYear();
+  if(displayedBirthday && displayedBirthday !== key) dismissBirthday();
+  if(!displayedBirthday && (birthdaysShown.has(key) || document.hidden || document.querySelector('dialog[open]'))) return;
+  const years = today.getFullYear() - birth.year;
+  const message = years ? 'This patient turns ' + years + ' today.' : 'This patient was born today.';
+  const text = document.querySelector('#birthdayText');
+  if(text.textContent !== message) text.textContent = message;
+  if(displayedBirthday) return;
+  birthdaysShown.add(key);
+  displayedBirthday = key;
+  birthdayNotice.hidden = false;
+  birthdayTimer = setTimeout(dismissBirthday, 8000);
+}
 let messageViewportFrame = 0;
 function visitViewportBottom(top, height){
   let bottom = top + height;
@@ -757,7 +801,8 @@ function updateMessageViewport(){
     const cards = Array.from(document.querySelectorAll('#patients .patient:not([hidden])'));
     const current = cards.find(card => card.getBoundingClientRect().bottom > anchor) || cards.at(-1);
     if(current) markCurrentPatient(current.id);
-  }
+    checkBirthday(current);
+  }else checkBirthday(document.querySelector('#patients:not([hidden]) > .patient:not([hidden])'));
   document.documentElement.toggleAttribute('data-house-nav-compact', houseNavHeight > 0 && formRoom < 132);
   document.documentElement.toggleAttribute('data-message-compact', height < 430);
   // Near the final field, the grid's bottom can otherwise push a tall sticky
@@ -2964,8 +3009,16 @@ function refresh(opts){
   for(const sec of L.sections) for(const f of sec.fields){
     if(f.type === 'choice' && f.hideOpts) $$('[data-choice="' + f.id + '"]').forEach(button => { button.hidden = hiddenOption(f, button.dataset.v, ctx); });
   }
-  // The age shows beside the DOB, and notes meant only for children under 2 hide once the DOB shows 2 or older.
-  // A two-digit year counts as soon as it is typed, so 89 shows the age just like 1989 does.
+  // Wait for a complete year. A two-digit year becomes complete on blur or Copy.
+  if(!opts.user || beforeEdit.dob !== V.dob){
+    const date = String(V.dob || '').trim();
+    if(validDob(date)){
+      const [month, day, year] = date.split('/').map(Number);
+      birthDates.set(root, {month, day, year, visitId:M.visitId});
+    }else birthDates.delete(root);
+    scheduleMessageViewport();
+  }
+  // The age preview can use a two-digit year even while typing.
   const age = ageFromDob(fullYearDob(V.dob));
   $$('[data-age-of]').forEach(el => { const text = age ? '· ' + ageText(age) : ''; if(el.textContent !== text) el.textContent = text; });
   $$('[data-under-two]').forEach(el => {
@@ -3375,6 +3428,7 @@ function setCollapsed(value){
   $('#patientBody').hidden = collapsed;
   $('#collapseBtn').textContent = collapsed ? 'Expand' : 'Collapse';
   $('#collapseBtn').setAttribute('aria-expanded', String(!collapsed));
+  scheduleMessageViewport();
   if(!collapsed) autoSize($('#output'));
   page.updateHouseControls();
   saveDraftSoon();
@@ -5033,6 +5087,7 @@ function createPatientPage(){
         button.setAttribute('aria-selected', name === view ? 'true' : 'false');
         button.tabIndex = name === view ? 0 : -1;
       }
+      if(typeof scheduleMessageViewport === 'function') scheduleMessageViewport();
       if(view === 'seen') page.renderSeenVisits();
       if(scroll) window.scrollTo(0, 0);
     },

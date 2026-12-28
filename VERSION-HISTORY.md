@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.4 (December 28, 2026)
+
+A dismissible birthday reminder shows the age the patient turns today when you enter their DOB or reopen their form.
+
 ## v9.9.3 (December 25, 2026)
 
 A positive rapid COVID no longer asks you to confirm that the clinician requested a 4plex or RPP, since the panel still checks for flu and RSV. A COVID PCR sent with a positive rapid COVID still asks, and a positive rapid flu still asks about a 4plex or RPP as before.
