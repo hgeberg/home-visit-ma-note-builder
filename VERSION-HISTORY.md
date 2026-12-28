@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.5 (December 28, 2026)
+
+A positive rapid flu result removes the missing COVID lab reminder from Tests, Still to do and Copy review. Changing or clearing that flu result restores the usual check. The COVID result and any labs already entered stay in the note.
+
 ## v9.9.4 (December 28, 2026)
 
 A dismissible birthday reminder shows the age the patient turns today when you enter their DOB or reopen their form.

@@ -176,6 +176,30 @@ test('An unmarked or negative rapid strep warns until its matching lab is entere
   assert.equal(await warning(page, 'strep').isVisible(), false);
 });
 
+test('Positive flu clears the COVID lab reminder in Tests, Still to do and Copy without changing the results', async page => {
+  const todo = () => patient(page).locator('.todo-item').allInnerTexts();
+  const covidLab = /Rapid COVID: no matching lab/i;
+  await selectedTest(page, 'covid').check();
+  await result(page, 'covid', 'Negative').click();
+  assert.equal(await warning(page, 'covid').isVisible(), true);
+  assert.match((await todo()).join(' '), covidLab);
+  await selectedTest(page, 'flu').check();
+  await result(page, 'flu', 'Positive').click();
+  assert.equal(await warning(page, 'covid').isVisible(), false);
+  assert.doesNotMatch((await todo()).join(' '), covidLab);
+  await result(page, 'flu', 'Negative').click();
+  assert.equal(await warning(page, 'covid').isVisible(), true);
+  await result(page, 'flu', 'Positive').click();
+  await result(page, 'flu', 'A').click();
+  await awareness(page, 'flu', 'Aware').click();
+  await copy(page);
+  await field(page, 'sentBanner').waitFor({state:'visible'});
+  const copied = await page.evaluate(() => window.lastCopy);
+  assert.match(copied, /Rapid flu: POSITIVE \(A\)/);
+  assert.match(copied, /Rapid COVID: NEGATIVE/);
+  assert.equal(await field(page, 'f_overnights').inputValue(), '');
+});
+
 test('Respiratory PCRs match their own rapid, shared panels match both, and running is excluded', async page => {
   for(const id of ['flu', 'covid']) await selectedTest(page, id).check();
   await result(page, 'covid', 'Negative').click();

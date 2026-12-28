@@ -63,6 +63,24 @@ const shell=version=>'<meta name="note-builder-app" content="shell"><meta name="
   assert.equal(result.ctx.anyPositive,false);
   assert(!result.issues.some(issue=>/aware|type|A or B/i.test(issue)));
  });
+ await check('Only an active positive rapid flu waives the missing COVID lab warning',()=>{
+  const p=abxEnv();
+  const tests={flu:{on:true,r:'Positive',s:'B'},covid:{on:true,r:'Negative'},strep:{on:true,r:'Negative'}};
+  const review=()=>p.buildOutput({tests});
+  assert.deepEqual(Object.keys(review().ctx.rapidLabWarnings),['tests:strep']);
+  assert(!review().issues.some(issue=>issue.startsWith('Rapid COVID: no matching lab')));
+  tests.covid.r='';
+  assert(review().issues.includes('Rapid COVID: result not marked'));
+  assert(!review().ctx.rapidLabWarnings['tests:covid']);
+  tests.covid.r='Negative';
+  for(const flu of [{on:false,r:'Positive'},{on:true,r:'running'},{on:true,r:'Negative'},{on:true}]){
+   tests.flu=flu;
+   assert(review().ctx.rapidLabWarnings['tests:covid']);
+  }
+  tests.covid.r='Positive';
+  tests.flu={on:true,r:'Negative'};
+  assert(review().ctx.rapidLabWarnings['tests:flu']);
+ });
  await check('Each rapid result offers a neutral running button that clears flu type and toggles off',()=>{
   const p=abxEnv(),layout=p.layout;
   const h=(tag,attrs,...children)=>({tag,...attrs,children,append(...items){this.children.push(...items);},addEventListener(){}});
