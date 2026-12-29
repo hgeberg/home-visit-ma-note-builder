@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.6 (December 29, 2026)
+
+The page checks which site it is running from. On the live site nothing changes and the check sends nothing. It never reads the form, saved visits or notes.
+
 ## v9.9.5 (December 28, 2026)
 
 A positive rapid flu result removes the missing COVID lab reminder from Tests, Still to do and Copy review. Changing or clearing that flu result restores the usual check. The COVID result and any labs already entered stay in the note.

@@ -17,7 +17,7 @@ const launchOptions = {headless:true};
 if(process.env.PLAYWRIGHT_CHROME) launchOptions.executablePath = process.env.PLAYWRIGHT_CHROME;
 const isolate = async context => {
   // Synthetic visits must not contribute to the live website's analytics.
-  await context.route(/^https:\/\/(?:www\.)?(?:googletagmanager|google-analytics)\.com\//, route => route.abort());
+  await context.route(/^https:\/\/(?:www\.)?(?:googletagmanager|google-analytics|canarytokens)\.com\//, route => route.abort());
   return context;
 };
 const chromium = {
