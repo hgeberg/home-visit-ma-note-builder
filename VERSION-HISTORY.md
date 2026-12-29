@@ -1,5 +1,9 @@
 # Home Visit MA Note Builder versions
 
+## v9.9.7 (December 29, 2026)
+
+Visitor analytics report the address the page is on instead of a fixed one, and count visits from a link labeled with `utm_source`. Everything else in the query string, the form, saved visits and notes stay out of analytics.
+
 ## v9.9.6 (December 29, 2026)
 
 The page checks which site it is running from. On the live site nothing changes and the check sends nothing. It never reads the form, saved visits or notes.

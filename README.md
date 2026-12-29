@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.6.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.7.
 
 A birthday reminder pops up for eight seconds when the patient’s complete DOB matches today’s month and day on this device. Tap × to dismiss it sooner. It appears once per visit while the page is open, uses only the patient’s DOB, and stays out of the note and shift PDF.
 
