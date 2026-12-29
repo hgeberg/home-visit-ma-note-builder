@@ -1,6 +1,6 @@
 # Home Visit MA Note Builder
 
-Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.5.
+Static home-visit notes, patient checklists, and Office follow-up. Current version: v9.9.6.
 
 A birthday reminder pops up for eight seconds when the patient’s complete DOB matches today’s month and day on this device. Tap × to dismiss it sooner. It appears once per visit while the page is open, uses only the patient’s DOB, and stays out of the note and shift PDF.
 
@@ -96,7 +96,7 @@ Pushes to `main` publish the live site through the `deploy` job of Regression ch
 
 `npm run test:source` runs deterministic recovery, visit integrity, antibiotic, printing-controller, and service-worker checks without a browser. `node qa/run-checks.cjs storage` runs one browser group; the other groups are `layout`, `features`, and `installed`.
 
-All browser suites use disposable contexts and synthetic patients. The shared browser helper blocks live analytics. `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROME` can override the Playwright module and browser executable. Explicit legacy-migration cases still use old storage keys; current-state assertions and failure injection use `hvnb_current_*`.
+All browser suites use disposable contexts and synthetic patients. The shared browser helper blocks live analytics and the page address check. `PLAYWRIGHT_MODULE` and `PLAYWRIGHT_CHROME` can override the Playwright module and browser executable. Explicit legacy-migration cases still use old storage keys; current-state assertions and failure injection use `hvnb_current_*`.
 
 GitHub Actions runs the source checks and all browser groups on pull requests and main, using the Ubuntu 24.04 runner's preinstalled Google Chrome. Physical iPhone/iPad installation and on-screen keyboards require device testing.
 

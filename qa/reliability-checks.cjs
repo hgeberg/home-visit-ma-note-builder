@@ -50,6 +50,24 @@ const release=html.match(/<meta name="note-builder-version" content="([^"]+)">/)
 const cacheKey='hvnb-shell-/app/-'+release;
 const shell=version=>'<meta name="note-builder-app" content="shell"><meta name="note-builder-version" content="'+version+'">';
 (async()=>{
+ await check('Page address check is silent at home and in tests, and sends only a plain address elsewhere',()=>{
+  const code=section('// Page address check.','</script>');
+  const sent=(href,referrer='')=>{
+   const calls=[];
+   vm.runInNewContext(code,{location:new URL(href),document:{referrer},Image:class{set src(value){calls.push(value);}}});
+   return calls;
+  };
+  for(const href of ['https://hgeberg.github.io/home-visit-ma-note-builder/','https://hgeberg.github.io/home-visit-ma-note-builder/index.html?x=1','http://127.0.0.1:8080/','http://localhost:3000/']) assert.deepEqual(sent(href),[]);
+  for(const [href,plain] of [['https://copy.example/notes/?name=SYNTHETIC#dob','https://copy.example/notes/'],['https://hgeberg.github.io.copy.example/','https://hgeberg.github.io.copy.example/'],['file:///C:/Saved/index.html','file:///C:/Saved/index.html']]){
+   const calls=sent(href,'https://from.example/page?name=SYNTHETIC');
+   assert.equal(calls.length,1);
+   const url=new URL(calls[0]);
+   assert.equal(url.hostname,'canarytokens.com');
+   assert.equal(url.searchParams.get('l'),plain);
+   assert.equal(url.searchParams.get('r'),'https://from.example/page');
+   assert(!calls[0].includes('SYNTHETIC'));
+  }
+ });
  await check('Running rapid tests copy without positive prompts and survive saved-visit reconciliation',()=>{
   const p=abxEnv(),tests={};
   for(const id of ['strep','flu','covid']) tests[id]={on:true,r:'running',s:'B'};
