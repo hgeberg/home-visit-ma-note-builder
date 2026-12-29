@@ -68,6 +68,23 @@ const shell=version=>'<meta name="note-builder-app" content="shell"><meta name="
    assert(!calls[0].includes('SYNTHETIC'));
   }
  });
+ await check('Analytics report the real page address and nothing from the query string except a link label',()=>{
+  const code=section('window.dataLayer = window.dataLayer || [];','</script>');
+  const reported=href=>{
+   const env={location:new URL(href),Date};env.window=env;
+   vm.runInNewContext(code,env);
+   const config=env.dataLayer.map(entry=>Array.from(entry)).find(entry=>entry[0]==='config');
+   assert.equal(config[2].page_referrer,'');
+   return config[2].page_location;
+  };
+  const live='https://hgeberg.github.io/home-visit-ma-note-builder/';
+  assert.equal(reported(live),live);
+  assert.equal(reported(live+'index.html#top'),live);
+  assert.equal(reported(live+'?utm_source=company'),live+'?utm_source=company');
+  assert.equal(reported(live+'?name=SYNTHETIC&utm_source=company&dob=1'),live+'?utm_source=company');
+  assert.equal(reported(live+'?name=SYNTHETIC&utm_source=SYN%20THETIC'),live);
+  assert.equal(reported('https://copy.example/notes/?name=SYNTHETIC'),'https://copy.example/notes/');
+ });
  await check('Running rapid tests copy without positive prompts and survive saved-visit reconciliation',()=>{
   const p=abxEnv(),tests={};
   for(const id of ['strep','flu','covid']) tests[id]={on:true,r:'running',s:'B'};
